@@ -1,0 +1,7 @@
+@PACKAGE_INIT@
+
+include("${CMAKE_CURRENT_LIST_DIR}/fbmdrTargets.cmake")
+# Targets:
+#   fbmdr::fbmdr         the core shared library (applications link this)
+#   fbmdr::reporter_sdk  headers only (reporter plugins use this)
+check_required_components(fbmdr)

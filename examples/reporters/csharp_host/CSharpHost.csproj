@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A .NET application that runs fbmdr reports and registers a reporter
+    written in C# at runtime (no plugin file needed).
+
+      dotnet run -c Release -p:FbmdrLibDir=/path/to/fbmdr/build (then pass the input file)
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Where libfbmdr.{dylib,so} / fbmdr.dll was built. -->
+    <FbmdrLibDir Condition="'$(FbmdrLibDir)' == ''">$(MSBuildThisFileDirectory)../../../build</FbmdrLibDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../bindings/csharp/Fbmdr/Fbmdr.csproj" />
+    <None Include="$(FbmdrLibDir)/libfbmdr*.dylib;$(FbmdrLibDir)/libfbmdr.so*;$(FbmdrLibDir)/fbmdr*.dll"
+          CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

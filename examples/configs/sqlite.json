@@ -1,0 +1,68 @@
+{
+  "runtime": {
+    "threads": 0,
+    "batch_rows": 65536,
+    "memory_budget_mb": 256,
+    "on_row_error": "skip"
+  },
+  "input": {
+    "format": "auto",
+    "fields": [
+      {
+        "name": "id",
+        "path": "$.id",
+        "type": "int64",
+        "required": true
+      },
+      {
+        "name": "user",
+        "path": "$.user.name",
+        "type": "string"
+      },
+      {
+        "name": "email",
+        "path": "$.user.email",
+        "type": "string"
+      },
+      {
+        "name": "ts",
+        "path": "$.ts",
+        "type": "timestamp",
+        "format": "iso8601"
+      },
+      {
+        "name": "amount",
+        "path": "$.amount",
+        "type": "float64",
+        "default": 0
+      },
+      {
+        "name": "active",
+        "path": "$.active",
+        "type": "bool"
+      },
+      {
+        "name": "first_tag",
+        "path": "$.tags[0]",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "path": "$.tags",
+        "type": "json"
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "type": "sqlite",
+      "path": "out/report.db",
+      "table": "report",
+      "mode": "replace",
+      "pragmas": {
+        "synchronous": "OFF",
+        "journal_mode": "WAL"
+      }
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+# CMake build trees
+/build*/
+/out/
+CMakeUserPresets.json
+
+# .NET
+bin/
+obj/
+*.dsym/
+
+# Example / benchmark outputs
+examples/configs/out/
+examples/reporters/cpp_plugin/build/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+compile_commands.json
+
+# clangd index
+.cache/

@@ -1,0 +1,110 @@
+{
+  "runtime": {
+    "threads": 0,
+    "batch_rows": 65536,
+    "memory_budget_mb": 256,
+    "on_row_error": "skip"
+  },
+  "input": {
+    "format": "auto",
+    "fields": [
+      {
+        "name": "id",
+        "path": "$.id",
+        "type": "int64",
+        "required": true
+      },
+      {
+        "name": "user",
+        "path": "$.user.name",
+        "type": "string"
+      },
+      {
+        "name": "email",
+        "path": "$.user.email",
+        "type": "string"
+      },
+      {
+        "name": "ts",
+        "path": "$.ts",
+        "type": "timestamp",
+        "format": "iso8601"
+      },
+      {
+        "name": "amount",
+        "path": "$.amount",
+        "type": "float64",
+        "default": 0
+      },
+      {
+        "name": "active",
+        "path": "$.active",
+        "type": "bool"
+      },
+      {
+        "name": "first_tag",
+        "path": "$.tags[0]",
+        "type": "string"
+      },
+      {
+        "name": "tags",
+        "path": "$.tags",
+        "type": "json"
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "type": "http",
+      "name": "bulk_api",
+      "url": "https://api.example.com/v1/{{first_tag|url}}/events",
+      "method": "POST",
+      "auth": {
+        "type": "bearer",
+        "token": "${env:API_TOKEN}"
+      },
+      "headers": {
+        "X-Request-Batch": "{{batch_index}}-{{request_index}}"
+      },
+      "query": {
+        "source": "fbmdr"
+      },
+      "body": {
+        "mode": "batch",
+        "format": "template",
+        "template": "{\"events\": {{rows}}, \"count\": {{row_count}}, \"sent_at\": {{now}}}"
+      },
+      "batch": {
+        "max_rows": 1000,
+        "max_bytes": 1048576
+      },
+      "compression": "gzip",
+      "concurrency": 8,
+      "rate_limit": {
+        "requests_per_sec": 50
+      },
+      "retry": {
+        "max": 5,
+        "backoff_ms": 200,
+        "max_backoff_ms": 30000,
+        "on_status": [
+          408,
+          429,
+          500,
+          502,
+          503,
+          504
+        ]
+      },
+      "success_status": [
+        200,
+        201,
+        202,
+        204
+      ],
+      "timeout_ms": 30000,
+      "on_failure": "dead_letter",
+      "dead_letter_path": "out/failed_requests.ndjson"
+    }
+  ]
+}
