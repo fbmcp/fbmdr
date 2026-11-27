@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  check-version:
+    name: Check tag matches CMake version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compare tag with project(VERSION)
+        run: |
+          cmake_version=$(sed -nE 's/^project\(fbmdr VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [[ "$cmake_version" != "$tag_version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match project(fbmdr VERSION $cmake_version) in CMakeLists.txt"
+            exit 1
+          fi
+
+  ci:
+    needs: check-version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Publish GitHub release
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: fbmdr-*
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS.txt
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "fbmdr $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag

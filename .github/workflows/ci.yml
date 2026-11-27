@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # On a vX.Y.Z tag the release workflow runs this one, so it ships the exact packages that passed the tests.
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+          - name: macos-arm64
+            os: macos-latest
+          - name: macos-x64
+            os: macos-15-intel
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_DIR: build
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install libcurl (Windows)
+        if: runner.os == 'Windows'
+        run: vcpkg install curl:x64-windows
+
+      - name: Configure
+        run: |
+          # FBMDR_NATIVE=OFF: binaries tuned for the CI machine would crash on older CPUs.
+          args=(-DCMAKE_BUILD_TYPE=Release -DFBMDR_NATIVE=OFF -DFBMDR_BUILD_BENCH=OFF)
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            vcpkg_root=$(cygpath -m "$VCPKG_INSTALLATION_ROOT")
+            # One output folder so tests find fbmdr.dll and the curl DLLs next to them.
+            args+=(-DCMAKE_TOOLCHAIN_FILE="$vcpkg_root/scripts/buildsystems/vcpkg.cmake"
+                   -DVCPKG_TARGET_TRIPLET=x64-windows
+                   -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$(cygpath -m "$GITHUB_WORKSPACE")/$BUILD_DIR/bin")
+          fi
+          cmake -B "$BUILD_DIR" "${args[@]}"
+
+      - name: Build
+        run: cmake --build "$BUILD_DIR" --config Release -j 4
+
+      - name: Test
+        run: ctest --test-dir "$BUILD_DIR" -C Release --output-on-failure
+
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(git rev-parse --short HEAD)"
+          fi
+          pkg="fbmdr-${version}-${{ matrix.name }}"
+          cmake --install "$BUILD_DIR" --config Release --prefix "dist/$pkg"
+          cp LICENSE README.md "dist/$pkg/"
+          cd dist
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            # fbmdr.dll needs libcurl and its dependencies at run time.
+            cp "$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/"*.dll "$pkg/bin/"
+            7z a -tzip "$pkg.zip" "$pkg" > /dev/null
+          else
+            tar -czf "$pkg.tar.gz" "$pkg"
+          fi
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: fbmdr-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 14
