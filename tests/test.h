@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Minimal test harness: TEST(name) { CHECK(...); CHECK_EQ(a, b); }
 #pragma once
 

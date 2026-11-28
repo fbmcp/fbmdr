@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // SIMD byte scanning kernels (NEON on ARM, AVX2 / SSE2 on x86, scalar
 // fallback). Every hot loop in fbmdr that looks for "the next interesting
 // byte" goes through these: JSON string scanning, value skipping, record

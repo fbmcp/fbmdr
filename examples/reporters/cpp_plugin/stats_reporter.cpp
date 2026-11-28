@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Example out-of-repository reporter plugin written in C++.
 //
 // Computes count / nulls / min / max / sum / mean per numeric column and

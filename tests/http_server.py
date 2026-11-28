@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 """Tiny HTTP server for fbmdr's HTTP reporter tests (standard library only).
 
 Every request is appended as one JSON line to the log file:

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Reporter registry: built-in, plugin-loaded and host-registered reporters.
 #pragma once
 

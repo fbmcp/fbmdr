@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // simdjson-style "stage 1": classify 64 input bytes at a time into bitmasks.
 //
 // For each 64-byte block we build bit masks of quotes, backslashes and

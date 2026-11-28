@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // fbmdr-cli: run a report from the command line.
 //
 //   fbmdr-cli --config report.json --input data.ndjson

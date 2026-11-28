@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Shared helpers for built-in reporters.
 //
 // A built-in reporter is a normal fbmdr.hpp reporter compiled into the core.

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Read-only memory mapped input files (llama.cpp style llama_mmap).
 #pragma once
 

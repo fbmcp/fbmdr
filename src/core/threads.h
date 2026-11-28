@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Thread pool and small synchronization primitives.
 //
 // The pool runs pipeline tasks (parsing chunks) and parallel_for jobs (for

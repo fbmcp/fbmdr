@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 /* Pure C11 example: report JSON from memory to CSV, plus a reporter written
  * in C that the application registers at runtime.
  *

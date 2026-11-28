@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Unit tests: numbers, SIMD kernels, stage 1, arena, thread pool, encoders.
 #include "test.h"
 

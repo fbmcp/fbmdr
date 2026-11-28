@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 # Helpers to register built-in (in-repository) reporters.
 #
 # In src/reporters/<name>/CMakeLists.txt:

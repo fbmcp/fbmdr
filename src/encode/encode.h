@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Fast row encoders shared by the built-in reporters and the host API.
 #pragma once
 

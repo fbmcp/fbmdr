@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Tiny placeholder templates for URLs, headers and request bodies.
 //
 //   {{field}}            value of a schema field for the current row

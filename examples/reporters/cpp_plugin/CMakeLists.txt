@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 # Standalone project: builds a reporter plugin outside the fbmdr repository.
 #
 #   cmake -B build -DCMAKE_PREFIX_PATH=/where/fbmdr/is/installed

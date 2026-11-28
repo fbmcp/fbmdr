@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Raw C ABI structs and P/Invoke declarations (layouts match the C headers).
 using System.Runtime.InteropServices;
 

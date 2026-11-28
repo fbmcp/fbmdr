@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // HTTP reporter: sends rows to any HTTP API.
 //
 // Everything about the request is configurable, so one reporter fits most

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Streaming ZIP writer with parallel deflate (pigz style).
 //
 // Entry data is compressed in independent slices on the thread pool. Every

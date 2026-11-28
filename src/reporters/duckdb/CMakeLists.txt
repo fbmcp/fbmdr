@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 # DuckDB reporter. Off by default because libduckdb is large.
 #   -DFBMDR_DUCKDB=ON                          download the official prebuilt libduckdb
 #   -DFBMDR_DUCKDB=ON -DFBMDR_DUCKDB_DIR=/path use a local duckdb.h + libduckdb

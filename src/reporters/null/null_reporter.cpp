@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Null reporter: counts rows and discards them. Useful for benchmarking the
 // parse path and for dry runs that only validate input against the schema.
 #include "reporters/builtin.h"

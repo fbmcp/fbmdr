@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 /* Broken plugins for negative tests. Built twice:
  *   -DBAD_ABI     exports fbmdr_plugin_init with a wrong ABI version
  *   (default)     exports no fbmdr_plugin_init at all                   */

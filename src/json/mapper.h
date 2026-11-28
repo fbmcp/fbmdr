@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Maps JSON records into batch rows in one pass.
 //
 // All field paths are compiled into one key trie. The mapper walks a record

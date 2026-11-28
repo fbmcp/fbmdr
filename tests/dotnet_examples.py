@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 """Builds and runs the C# examples (needs the .NET SDK).
 
 1. Publishes examples/reporters/csharp_plugin with NativeAOT and loads the

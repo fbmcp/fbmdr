@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // fbmdr.hpp - header-only C++ SDK for writing fbmdr reporters.
 //
 // Write a class derived from fbmdr::Reporter and export it:

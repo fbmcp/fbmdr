@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
 """Integration tests: fbmdr-cli end to end (standard library only).
 
 Checks XLSX structure (zip CRCs, well-formed XML, sheet rollover), CSV via

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // The user defined input schema: which JSON paths become which typed columns.
 #pragma once
 

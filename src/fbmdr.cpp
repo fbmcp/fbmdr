@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // C API: every exported function catches all exceptions and returns a status.
 #include "fbmdr.h"
 

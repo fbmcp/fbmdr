@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // gen-data: write synthetic JSON / NDJSON test data quickly.
 //
 //   gen-data --rows 1000000 --format ndjson --out data.ndjson

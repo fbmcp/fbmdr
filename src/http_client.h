@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // HTTP client built on libcurl's multi interface: many requests in flight on
 // reused (keep-alive, HTTP/2 multiplexed) connections, retries with
 // exponential backoff and Retry-After, and a token bucket rate limit.

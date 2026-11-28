@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 /*
  * fbmdr.h - public C API of fbmdr (fast bare metal data reporter).
  *

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Fast number and time parsing / formatting without locale or allocation.
 //
 // Parsing doubles: the exact Clinger fast path (mantissa <= 2^53 and

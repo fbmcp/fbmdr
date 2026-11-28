@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Ioannis Brant-Ioannidis -->
+<!-- SPDX-License-Identifier: MIT -->
+
 # AGENTS.md
 
 Rules for humans and coding agents working on fbmdr.

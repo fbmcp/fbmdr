@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Memory accounting, growable byte buffers and bump arenas.
 //
 // Like a ggml context, an Arena hands out memory from large blocks with a

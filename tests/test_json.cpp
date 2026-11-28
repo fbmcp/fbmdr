@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Unit tests: paths, DOM, navigation, element splitting, record mapping.
 #include "test.h"
 

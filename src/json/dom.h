@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // A small JSON DOM. Used only for configuration and reporter options, never
 // for the data path (that uses the streaming mapper).
 #pragma once

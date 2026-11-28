@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // End-to-end tests through the public C API (links the shared core library).
 #include "test.h"
 

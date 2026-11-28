@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Columnar batches (the "tensors" of fbmdr) and their pool.
 //
 // A batch owns one arena. Column arrays and unescaped strings come from it.

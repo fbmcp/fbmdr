@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Excel (.xlsx) reporter.
 //
 // Streams worksheet XML straight into the zip file: no shared strings table

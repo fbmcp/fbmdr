@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Test plugin built with the C++ SDK. Exports two reporters:
 //   test_counter  writes "rows batches sum(id) ordered" to options.out on close
 //   test_thrower  throws from open() or from write() (options.when)

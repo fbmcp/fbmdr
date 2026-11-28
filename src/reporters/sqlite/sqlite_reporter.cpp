@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // SQLite reporter (vendored SQLite amalgamation).
 //
 // Rows are inserted with cached multi-row prepared statements inside one

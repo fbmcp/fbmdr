@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Finding records in a JSON document without building a DOM.
 //
 //  - skip_value():   jumps over one JSON value with SIMD scanning.

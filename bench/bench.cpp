@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // fbmdr-bench: throughput of each reporter on synthetic in-memory data.
 //
 //   fbmdr-bench [rows] [threads] [tmp_dir]

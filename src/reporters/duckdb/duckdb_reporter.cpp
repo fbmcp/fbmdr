@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // DuckDB reporter (optional, -DFBMDR_DUCKDB=ON).
 //
 // Uses the appender with whole data chunks: fixed width columns (including

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Ioannis Brant-Ioannidis
+// SPDX-License-Identifier: MIT
+
 // Mirror of include/fbmdr_reporter.h and include/fbmdr.h. Layouts must match
 // the C structs exactly (sequential layout, natural alignment, 64-bit).
 using System.Runtime.InteropServices;
