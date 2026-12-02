@@ -21,7 +21,7 @@
 //   body.template  body text with {{rows}}, {{row_count}}, {{field}}, ... (format "template")
 //   body.wrap_rows_as  shortcut for template {"<name>": {{rows}}}
 //   body.csv_header    include a header line in csv bodies, default true
-//   batch.max_rows     rows per request, default 10000
+//   batch.max_rows     rows per request, default 5000
 //   batch.max_bytes    body bytes per request, default 16 MiB
 //   compression        "none" (default) or "gzip"
 //   compression_level  gzip deflate level 1-9, default 1 (fastest)
@@ -250,7 +250,7 @@ public:
         row_dependent_ = url_tpl_.uses_row_fields();
         for (const auto &h : header_tpls_) row_dependent_ = row_dependent_ || h.second.uses_row_fields();
 
-        max_rows_  = (uint64_t)std::max<int64_t>(1, o.integer("batch.max_rows", 10000));
+        max_rows_  = (uint64_t)std::max<int64_t>(1, o.integer("batch.max_rows", 5000));
         max_bytes_ = (uint64_t)std::max<int64_t>(1024, o.integer("batch.max_bytes", 16 << 20));
         timeout_   = (uint32_t)o.integer("timeout_ms", 60000);
 
@@ -977,7 +977,7 @@ private:
     bool                                           tpl_uses_req_idx_  = false;
     bool                                           tpl_inline_        = false;
     int                                            concurrency_       = 4;
-    uint64_t                                       max_rows_ = 10000, max_bytes_ = 16 << 20;
+    uint64_t                                       max_rows_ = 5000, max_bytes_ = 16 << 20;
     uint32_t                                       timeout_    = 60000;
     int                                            on_failure_ = 0;
     JsonEncoder                                    json_;

@@ -173,7 +173,7 @@ One reporter that adapts to most APIs.
 | `body.format` | `json_array` (default), `ndjson`, `csv`, `template`, `none`; with `per_row` also `json` (one object) and `form`. |
 | `body.template` | Free body text. `{{rows}}` (the rows as a JSON array), `{{row_count}}`, `{{batch_index}}`, `{{request_index}}`, `{{now}}`, and in `per_row` mode `{{field}}` (inserted as a JSON literal; use `{{field\|raw}}` for plain text). |
 | `body.wrap_rows_as` | Shortcut: `"items"` sends `{"items": [...]}`. |
-| `batch.max_rows`, `batch.max_bytes` | Request size limits (1000 rows, 1 MiB). |
+| `batch.max_rows`, `batch.max_bytes` | Request size limits (5000 rows, 16 MiB); a request ends at whichever comes first. |
 | `compression` | `none` or `gzip`. |
 | `concurrency` | Requests in flight (4). Connections are reused (keep-alive, HTTP/2). |
 | `rate_limit.requests_per_sec` | Token bucket rate limit. |
