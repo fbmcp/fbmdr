@@ -31,6 +31,10 @@ jobs:
             os: macos-latest
           - name: macos-x64
             os: macos-15-intel
+          - name: linux-x64
+            os: ubuntu-24.04
+          - name: linux-arm64
+            os: ubuntu-24.04-arm
     defaults:
       run:
         shell: bash
@@ -43,6 +47,10 @@ jobs:
       - name: Install libcurl (Windows)
         if: runner.os == 'Windows'
         run: vcpkg install curl:x64-windows
+
+      - name: Install libcurl (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
 
       - name: Configure
         run: |

@@ -17,7 +17,7 @@ namespace fbmdr {
 struct RuntimeConfig {
     unsigned                 threads        = 0;          // 0 = all cores
     uint64_t                 batch_rows     = 65536;      // max rows per batch
-    uint64_t                 chunk_bytes    = 4u << 20;   // input bytes per parse task
+    uint64_t                 chunk_bytes    = 16u << 20;  // input bytes per parse task
     uint64_t                 memory_budget  = 256u << 20; // bytes in flight
     bool                     preserve_order = true;
     RowErrorPolicy           on_row_error   = RowErrorPolicy::Skip;

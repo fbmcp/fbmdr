@@ -7,6 +7,7 @@
 #pragma once
 
 #include "core/common.h"
+#include "core/memory.h"
 
 #include <chrono>
 #include <deque>
@@ -21,7 +22,7 @@ struct HttpRequest {
     std::string              method = "POST";
     std::string              url;
     std::vector<std::string> headers; // "Name: value"
-    std::string              body;
+    Buf                      body;
     uint32_t                 timeout_ms = 30000;
     uint64_t                 rows       = 0; // rows carried (for stats)
     int                      attempt    = 0;
@@ -59,8 +60,8 @@ public:
     HttpEngine(const HttpEngine &)            = delete;
     HttpEngine &operator=(const HttpEngine &) = delete;
 
-    // Queue a request; blocks (driving transfers) while `concurrency`
-    // requests are already in flight.
+    // Queue a request for the dedicated I/O thread; blocks while the bounded
+    // submission queue is full.
     void add(std::unique_ptr<HttpRequest> req);
     // Wait for every request (including retries) to finish.
     void drain();
