@@ -33,12 +33,31 @@ public sealed unsafe class FbmdrContext : IDisposable
         NativeLibrary.SetDllImportResolver(typeof(FbmdrContext).Assembly, Resolve);
     }
 
+    // FBMDR_LIBRARY, then runtimes/<rid>/native/ next to the program (where hosts copy the library),
+    // then .NET's default probing (app directory, system paths).
     private static nint Resolve(string name, Assembly asm, DllImportSearchPath? path)
     {
         if (name != NativeMethods.Lib) return 0;
         string? custom = Environment.GetEnvironmentVariable("FBMDR_LIBRARY");
         if (!string.IsNullOrEmpty(custom) && NativeLibrary.TryLoad(custom, out nint h)) return h;
-        return 0; // default probing (app directory, system paths)
+        string bundled = Path.Combine(AppContext.BaseDirectory, "runtimes", RuntimeIdentifier(), "native", LibraryFileName);
+        if (File.Exists(bundled) && NativeLibrary.TryLoad(bundled, out h)) return h;
+        return 0;
+    }
+
+    private static string LibraryFileName =>
+        OperatingSystem.IsWindows() ? "fbmdr.dll" : OperatingSystem.IsMacOS() ? "libfbmdr.dylib" : "libfbmdr.so";
+
+    private static string RuntimeIdentifier()
+    {
+        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string arch = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => "x64",
+            Architecture.Arm64 => "arm64",
+            Architecture other => other.ToString().ToLowerInvariant(),
+        };
+        return $"{os}-{arch}";
     }
 
     private FbmdrContext(nint ctx) => _ctx = ctx;

@@ -91,4 +91,4 @@ ReportStats st = ctx.ReportFile("data.ndjson");   // also ReportBuffer(span) and
 ```
 
 Errors become `FbmdrException` with the status.
-Set `FBMDR_LIBRARY` to load the native library from a custom path.
+Set `FBMDR_LIBRARY` to load the native library from a custom path. Otherwise the binding looks in `runtimes/<rid>/native/` next to the program, then uses .NET's default search (the program's folder, system paths).

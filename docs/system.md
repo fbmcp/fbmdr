@@ -1,9 +1,9 @@
 # The fbmcp system and where fbmdr fits
 
 fbmcp finds events in log files that sit inside archives on many machines, and shows them to people.
-It is six repositories, all siblings in one folder.
+It is seven repositories, all siblings in one folder.
 
-## The six repositories
+## The seven repositories
 
 | Repository | What it does | Built with |
 |---|---|---|
@@ -13,6 +13,7 @@ It is six repositories, all siblings in one folder.
 | fbmcp-w | The agent. A .NET 10 program that runs workflows: fbme extracts, fbmp parses and filters, fbmdr reports. It keeps a signed audit trail and, in `serve` mode, takes work from fbmcp-c. | C# (.NET 10), P/Invoke into the three libraries |
 | fbmcp-c | The server. Hands out work, stores workflow configs, run events, matched rows and summaries, and a copy of every agent's audit trail. Serves the portal's API. | ASP.NET Core (.NET 10), PostgreSQL, Keycloak |
 | daph | The portal. Charts of the matched rows, the runs, and the settings. | Angular single-page app |
+| fbmcp-ai | AI access. Its MCP server, fbmcp-query, answers questions such as "errors per terminal last week" from fbmcp-c's data. Read-only, keeps no data. | ASP.NET Core (.NET 10), C# MCP SDK |
 
 ## How they talk
 
@@ -27,10 +28,11 @@ It is six repositories, all siblings in one folder.
                            fbmcp-c ──── PostgreSQL
                               ▲
                               │ HTTPS, user token: operator API /api/v1/..., Server-Sent Events
-                              │
-                            daph (browser)
+                    ┌─────────┴─────────┐
+            daph (browser)      fbmcp-query (fbmcp-ai, read-only) ◄── MCP ── AI assistants
 ```
 
+- fbmcp-query, the MCP server in fbmcp-ai, only reads fbmcp-c's operator API. It keeps no data, never talks to agents, and calls fbmcp-c as the signed-in user: Keycloak exchanges the user's token for one meant for fbmcp-c, so fbmcp-c still decides what each user may read. See [fbmcp-query](../../fbmcp-ai/mcp/fbmcp-query). It does not use fbmdr.
 - The three libraries never talk to each other and never use the network among themselves.
   fbmcp-w loads `libfbme`, `libfbmp` and `libfbmdr` into its own process and glues them together.
 - fbmcp-w is the only program in the system that calls fbmdr.
