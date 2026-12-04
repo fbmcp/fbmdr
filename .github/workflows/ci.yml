@@ -41,7 +41,8 @@ jobs:
         shell: bash
     env:
       BUILD_DIR: build
-      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      # 14.0: libc++ has std::to_chars for floating point only from macOS 13.3/13.4 (src/core/numbers.h).
+      MACOSX_DEPLOYMENT_TARGET: '14.0'
       # A real license for the tests that report (customer "fbmcp CI", issued by fbmcp-l). No build
       # trusts fbmcp-l's test keys.
       FBMDR_LICENSE: ${{ secrets.FBMDR_LICENSE }}
