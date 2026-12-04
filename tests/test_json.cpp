@@ -40,7 +40,11 @@ TEST(paths) {
 }
 
 TEST(dom_and_env) {
+#ifdef _WIN32
+    _putenv_s("FBMDR_TEST_VAR", "hello");
+#else
     setenv("FBMDR_TEST_VAR", "hello", 1);
+#endif
     std::string j = R"({ // comment
         "a": [1, 2.5, "xé", true, null,],
         "b": {"c": "${env:FBMDR_TEST_VAR}-${env:FBMDR_NOPE:-dflt}"}
@@ -86,7 +90,8 @@ TEST(element_scanner) {
     CHECK_EQ(v.size(), (size_t)6);
     CHECK_EQ(v[0], std::string(R"({"a":"x,]}"})"));
     CHECK_EQ(v[1], std::string("[1,[2]]"));
-    CHECK_EQ(v[2], std::string(R"("s\"]")"));
+    // Not a raw string: MSVC cannot stringize a raw string with \" inside a macro argument.
+    CHECK_EQ(v[2], std::string("\"s\\\"]\""));
     CHECK_EQ(v[3], std::string("12"));
     CHECK(split_all(" ]").empty());
 
