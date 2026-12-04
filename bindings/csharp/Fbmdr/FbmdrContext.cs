@@ -96,6 +96,52 @@ public sealed unsafe class FbmdrContext : IDisposable
         if (st != Status.Ok) throw new FbmdrException(st, Utf8.ToString(NativeMethods.fbmdr_last_error(_ctx)) ?? "");
     }
 
+    /// <summary>
+    /// Uses this license instead of the one found at creation: the token text, else the file at <paramref name="path"/>.
+    /// Both null finds it again (FBMDR_LICENSE, FBMDR_LICENSE_FILE, fbmdr.lic). Returns the license's state; reports
+    /// fail with <see cref="Status.LicenseMissing"/>, <see cref="Status.LicenseInvalid"/> or
+    /// <see cref="Status.LicenseExpired"/> while it is not usable.
+    /// </summary>
+    public FbmdrLicenseInfo SetLicense(string? path, string? text = null)
+    {
+        byte* p = path is null ? null : Utf8.Alloc(path);
+        byte* t = text is null ? null : Utf8.Alloc(text);
+        try { _ = NativeMethods.fbmdr_ctx_set_license(Handle, p, t); }
+        finally
+        {
+            if (p != null) NativeMemory.Free(p);
+            if (t != null) NativeMemory.Free(t);
+        }
+        return GetLicenseInfo();
+    }
+
+    /// <summary>The license state of this context.</summary>
+    public FbmdrLicenseInfo GetLicenseInfo()
+    {
+        NativeLicenseInfo n = default;
+        n.Size = (uint)sizeof(NativeLicenseInfo);
+        Check(NativeMethods.fbmdr_ctx_license_info(Handle, &n));
+        return FbmdrLicenseInfo.From(&n);
+    }
+
+    /// <summary>Verifies an fbmdr license token offline with fbmdr's built-in keys.</summary>
+    public static FbmdrLicenseInfo VerifyLicense(string? token)
+    {
+        NativeLicenseInfo n = default;
+        n.Size = (uint)sizeof(NativeLicenseInfo);
+        byte* t = token is null ? null : Utf8.Alloc(token);
+        try
+        {
+            Status st = NativeMethods.fbmdr_verify_license(t, &n);
+            if (st != Status.Ok) throw new FbmdrException(st, "fbmdr_verify_license failed");
+        }
+        finally
+        {
+            if (t != null) NativeMemory.Free(t);
+        }
+        return FbmdrLicenseInfo.From(&n);
+    }
+
     /// <summary>Register a reporter vtable (see ReporterExport.CreateVtable).</summary>
     public void RegisterReporter(nint vtable) => Check(NativeMethods.fbmdr_register_reporter(Handle, (ReporterVtable*)vtable));
 

@@ -19,6 +19,7 @@ fbmdr-cli --config report.json --list-reporters              # reporter types th
 | `-i, --input FILE` | Input file; uses `fbmdr_report_file`. |
 | `--stdin` | Read stdin; uses the stream API. |
 | `-p, --plugin FILE` | Load a reporter plugin (repeatable). |
+| `--license FILE` | The fbmdr license file. Default: `FBMDR_LICENSE`, `FBMDR_LICENSE_FILE`, then `fbmdr.lic` ([licensing.md](licensing.md)). |
 | `--list-reporters` | Print the known reporter types and exit. |
 | `-v`, `-vv` | Info or debug logging. |
 | `-q, --quiet` | Only errors. |

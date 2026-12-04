@@ -23,6 +23,8 @@ static void usage() {
                  "  -i, --input FILE       input data file (JSON or NDJSON), memory mapped\n"
                  "      --stdin            read input from stdin (streaming)\n"
                  "  -p, --plugin FILE      load a reporter plugin library (repeatable)\n"
+                 "      --license FILE     the fbmdr license file (default: FBMDR_LICENSE,\n"
+                 "                         FBMDR_LICENSE_FILE, then fbmdr.lic)\n"
                  "      --list-reporters   print the reporter types the config can use\n"
                  "  -v, --verbose          info logging (-vv for debug)\n"
                  "  -q, --quiet            only errors\n"
@@ -66,7 +68,7 @@ static void print_stats(const fbmdr_stats &s, bool json) {
 }
 
 int main(int argc, char **argv) {
-    std::string              config, input;
+    std::string              config, input, license;
     std::vector<std::string> plugins;
     bool                     use_stdin = false, list = false, json_stats = false;
     int                      verbose   = 0;
@@ -84,6 +86,7 @@ int main(int argc, char **argv) {
         else if (a == "-i" || a == "--input") input = next();
         else if (a == "--stdin") use_stdin = true;
         else if (a == "-p" || a == "--plugin") plugins.push_back(next());
+        else if (a == "--license") license = next();
         else if (a == "--list-reporters") list = true;
         else if (a == "-v" || a == "--verbose") ++verbose;
         else if (a == "-vv") verbose += 2;
@@ -110,6 +113,11 @@ int main(int argc, char **argv) {
     fbmdr_ctx *ctx = nullptr;
     if (fbmdr_ctx_create_from_config_file(config.c_str(), &ctx) != FBMDR_OK) {
         std::fprintf(stderr, "error: %s\n", fbmdr_last_error(nullptr));
+        return 1;
+    }
+    if (!license.empty() && fbmdr_ctx_set_license(ctx, license.c_str(), nullptr) != FBMDR_OK) {
+        std::fprintf(stderr, "error: %s\n", fbmdr_last_error(ctx));
+        fbmdr_ctx_free(ctx);
         return 1;
     }
     for (const auto &p : plugins) {

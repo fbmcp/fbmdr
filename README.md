@@ -30,6 +30,9 @@ cmake --install build --prefix /usr/local     # optional
 | `FBMDR_BUILD_TESTS`, `FBMDR_BUILD_BENCH`, `FBMDR_BUILD_TOOLS` | ON | Tests, `fbmdr-bench`, `fbmdr-cli` and `gen-data`. |
 | `FBMDR_TEST_DOTNET` | OFF | Also test the C# examples (needs the .NET SDK). |
 
+Reports need an fbmdr license (fbmcp-l, product `fbmdr`): set `FBMDR_LICENSE` to the token, `FBMDR_LICENSE_FILE` to a file, or put `fbmdr.lic` next to the program ([docs/features/licensing.md](docs/features/licensing.md)).
+The tests use a real license: `FBMDR_LICENSE` at configure time, else `../fbmcp-l/fbmdr/issued/fbmcp-ci.lic`.
+
 The build produces `libfbmdr` (shared), `libfbmdr_static` and the tools.
 
 ## Run
@@ -74,6 +77,7 @@ More configs are in `examples/configs/`.
   - [docs/features/c-api.md](docs/features/c-api.md): the C API, streaming, stats, C# wrapper.
   - [docs/features/custom-reporters.md](docs/features/custom-reporters.md): the reporter ABI, C++ and C# SDKs, plugins.
   - [docs/features/cli-and-tools.md](docs/features/cli-and-tools.md): `fbmdr-cli` and `gen-data`.
+  - [docs/features/licensing.md](docs/features/licensing.md): the license every report needs.
 - Performance
   - [docs/performance/benchmarks.md](docs/performance/benchmarks.md): `fbmdr-bench`, measured numbers and what they mean.
   - [docs/performance/bounded-memory.md](docs/performance/bounded-memory.md): chunk tokens, mmap page release, pooled arenas, zero copy.

@@ -1,57 +1,87 @@
 # Copyright (c) 2026 Ioannis Brant-Ioannidis
 # SPDX-License-Identifier: MIT
 
-name: Release
+# The release pipeline. It is the same in every fbmcp repository (fbmcp-docker/RELEASING.md).
+# Pushing a tag vX.Y.Z is the only thing that starts it; nothing runs on branch pushes or pull requests.
+#   1. version  the tag must equal the project version in CMakeLists.txt;
+#   2. ci       ci.yml builds and tests everything, and uploads the packages as dist-* artifacts;
+#   3. publish  writes fbmdr-X.Y.Z-SHA256SUMS.txt and creates the GitHub release with every package.
+#
+# Package names: <component>-X.Y.Z-<platform>.tar.gz (.zip for windows-x64), where <platform> is one of
+# linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64. Files that are not per platform are
+# <component>-X.Y.Z-<name>.<ext>.
+name: release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  check-version:
-    name: Check tag matches CMake version
-    runs-on: ubuntu-latest
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
     steps:
       - uses: actions/checkout@v5
-      - name: Compare tag with project(VERSION)
+      - id: check
+        name: Check the tag matches the project version
         run: |
-          cmake_version=$(sed -nE 's/^project\(fbmdr VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
-          tag_version="${GITHUB_REF_NAME#v}"
-          if [[ "$cmake_version" != "$tag_version" ]]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match project(fbmdr VERSION $cmake_version) in CMakeLists.txt"
+          project="$(sed -nE '/project\(/,/\)/s/.*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -n 1)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$project" != "$tag" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the project version '$project' in CMakeLists.txt"
             exit 1
           fi
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
 
   ci:
-    needs: check-version
+    needs: version
     uses: ./.github/workflows/ci.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit
 
-  release:
-    name: Publish GitHub release
-    needs: ci
-    runs-on: ubuntu-latest
+  publish:
+    needs: [version, ci]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      REPO: ${{ github.event.repository.name }}
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/download-artifact@v6
         with:
-          pattern: fbmdr-*
+          pattern: dist-*
           path: dist
           merge-multiple: true
-
-      - name: Write checksums
+      - name: Check the package names
         working-directory: dist
-        run: sha256sum -- * > SHA256SUMS.txt
-
-      - name: Create release
-        env:
-          GH_TOKEN: ${{ github.token }}
+        run: |
+          bad=0
+          for f in *; do
+            case "$f" in
+              *-"$VERSION"-*) ;;
+              *) echo "::error::$f does not follow <component>-$VERSION-<platform or name>.<ext>"; bad=1 ;;
+            esac
+          done
+          exit $bad
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > "$REPO-$VERSION-SHA256SUMS.txt"
+      - name: Create the release
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "fbmdr $GITHUB_REF_NAME" \
+            --title "$REPO $VERSION" \
             --generate-notes \
             --verify-tag

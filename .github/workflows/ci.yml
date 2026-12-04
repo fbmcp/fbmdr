@@ -1,18 +1,19 @@
 # Copyright (c) 2026 Ioannis Brant-Ioannidis
 # SPDX-License-Identifier: MIT
 
-name: CI
+# Builds and tests fbmdr on every platform, then packages it (uploaded as dist-<platform> artifacts).
+#
+# It runs only as the ci stage of release.yml, when a vX.Y.Z tag is pushed, so the release ships
+# the exact packages that passed the tests. Nothing else starts it.
+name: ci
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # On a vX.Y.Z tag the release workflow runs this one, so it ships the exact packages that passed the tests.
   workflow_call:
-
-concurrency:
-  group: ci-${{ github.workflow_ref }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+    inputs:
+      version:
+        description: The release version (X.Y.Z), used in the package names.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -26,9 +27,9 @@ jobs:
       matrix:
         include:
           - name: windows-x64
-            os: windows-latest
+            os: windows-2022
           - name: macos-arm64
-            os: macos-latest
+            os: macos-15
           - name: macos-x64
             os: macos-15-intel
           - name: linux-x64
@@ -41,6 +42,9 @@ jobs:
     env:
       BUILD_DIR: build
       MACOSX_DEPLOYMENT_TARGET: '11.0'
+      # A real license for the tests that report (customer "fbmcp CI", issued by fbmcp-l). No build
+      # trusts fbmcp-l's test keys.
+      FBMDR_LICENSE: ${{ secrets.FBMDR_LICENSE }}
     steps:
       - uses: actions/checkout@v5
 
@@ -73,12 +77,7 @@ jobs:
 
       - name: Package
         run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            version="${GITHUB_REF_NAME#v}"
-          else
-            version="$(git rev-parse --short HEAD)"
-          fi
-          pkg="fbmdr-${version}-${{ matrix.name }}"
+          pkg="fbmdr-${{ inputs.version }}-${{ matrix.name }}"
           cmake --install "$BUILD_DIR" --config Release --prefix "dist/$pkg"
           cp LICENSE README.md "dist/$pkg/"
           cd dist
@@ -92,9 +91,8 @@ jobs:
 
       - uses: actions/upload-artifact@v5
         with:
-          name: fbmdr-${{ matrix.name }}
+          name: dist-${{ matrix.name }}
           path: |
             dist/*.zip
             dist/*.tar.gz
           if-no-files-found: error
-          retention-days: 14

@@ -66,7 +66,7 @@ fbmcp-w uses the stream API through the C# `FbmdrContext.ReportStream(Stream)`, 
 
 ## Status codes
 
-`FBMDR_OK`, `INVALID_ARG`, `CONFIG`, `IO`, `PARSE`, `TYPE`, `NO_MEMORY`, `NOT_FOUND`, `ABI`, `REPORTER`, `HTTP`, `CANCELLED`, `UNSUPPORTED`, `INTERNAL` (`include/fbmdr_reporter.h:45`).
+`FBMDR_OK`, `INVALID_ARG`, `CONFIG`, `IO`, `PARSE`, `TYPE`, `NO_MEMORY`, `NOT_FOUND`, `ABI`, `REPORTER`, `HTTP`, `CANCELLED`, `UNSUPPORTED`, `INTERNAL`, `LICENSE_MISSING`, `LICENSE_INVALID`, `LICENSE_EXPIRED` (`include/fbmdr_reporter.h:45`).
 `fbmdr_status_str()` gives a short text for each.
 
 ## Other calls
@@ -78,6 +78,7 @@ fbmcp-w uses the stream API through the C# `FbmdrContext.ReportStream(Stream)`, 
 | `fbmdr_load_plugin(ctx, path)` | Load a plugin library and register its reporters. |
 | `fbmdr_reporter_count`, `fbmdr_reporter_name` | List the reporter types the context knows. |
 | `fbmdr_host()` | The host API table, so application reporters can use the core's encoders. |
+| `fbmdr_ctx_set_license`, `fbmdr_ctx_license_info`, `fbmdr_verify_license` | Set or inspect the license every report needs ([licensing.md](licensing.md)). |
 
 Reporter registration is covered in [custom-reporters.md](custom-reporters.md).
 

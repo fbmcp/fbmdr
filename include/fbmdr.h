@@ -65,6 +65,37 @@ typedef struct fbmdr_stats {
 
 typedef void (*fbmdr_log_fn)(fbmdr_log_level level, const char *msg, void *user);
 
+/* License states (fbmcp-l FBM1 licenses). Same values as fbme and fbmp. */
+typedef enum fbmdr_license_state {
+    FBMDR_LICENSE_STATE_VALID               = 0,
+    FBMDR_LICENSE_STATE_EXPIRING_SOON       = 1,
+    FBMDR_LICENSE_STATE_GRACE_PERIOD        = 2,
+    FBMDR_LICENSE_STATE_MISSING             = 3,
+    FBMDR_LICENSE_STATE_INVALID_FORMAT      = 4,
+    FBMDR_LICENSE_STATE_UNKNOWN_KEY         = 5,
+    FBMDR_LICENSE_STATE_INVALID_SIGNATURE   = 6,
+    FBMDR_LICENSE_STATE_WRONG_PRODUCT       = 7,
+    FBMDR_LICENSE_STATE_UNSUPPORTED_VERSION = 8,
+    FBMDR_LICENSE_STATE_REVOKED             = 9,
+    FBMDR_LICENSE_STATE_CLOCK_SKEW          = 10,
+    FBMDR_LICENSE_STATE_NOT_YET_VALID       = 11,
+    FBMDR_LICENSE_STATE_EXPIRED             = 12
+} fbmdr_license_state;
+
+typedef struct fbmdr_license_info {
+    uint32_t size;          /* set to sizeof(fbmdr_license_info) before the call */
+    int32_t  state;         /* fbmdr_license_state                                */
+    int32_t  usable;        /* non-zero when valid, expiring soon or in grace     */
+    int32_t  in_grace;      /* non-zero during the grace period                   */
+    int32_t  expiring_soon; /* non-zero within warn_days of the expiry            */
+    int32_t  status;        /* FBMDR_OK or FBMDR_ERR_LICENSE_*                    */
+    int32_t  max_major;
+    int64_t  expires_at;    /* UTC epoch seconds; 0 = perpetual                   */
+    int64_t  grace_ends_at; /* UTC epoch seconds; 0 = none/perpetual              */
+    char     customer[128];
+    char     license_id[64];
+} fbmdr_license_info;
+
 /* ------------------------------------------------------------- version */
 
 FBMDR_API const char *fbmdr_version(void);
@@ -85,6 +116,22 @@ FBMDR_API void fbmdr_set_log_level(fbmdr_log_level min_level);
 FBMDR_API fbmdr_status fbmdr_ctx_create_from_config(const char *json, size_t len, fbmdr_ctx **out);
 FBMDR_API fbmdr_status fbmdr_ctx_create_from_config_file(const char *path, fbmdr_ctx **out);
 FBMDR_API void         fbmdr_ctx_free(fbmdr_ctx *ctx);
+
+/* ------------------------------------------------------------- license */
+
+/* Every report needs a usable fbmdr license (fbmcp-l, product "fbmdr"). A new
+ * context finds it in FBMDR_LICENSE (the token), FBMDR_LICENSE_FILE, then
+ * fbmdr.lic in the working directory, next to the library, next to the
+ * program (macOS), %ProgramData%\fbm (Windows) or /etc/fbm. Without one,
+ * reports return FBMDR_ERR_LICENSE_* and fbmdr_last_error() says why. */
+
+/* Use this license instead: the token text, else the file at path (UTF-8).
+ * Both NULL finds it again as at creation. Returns the license's status. */
+FBMDR_API fbmdr_status fbmdr_ctx_set_license(fbmdr_ctx *ctx, const char *path, const char *text);
+/* The license state of ctx. */
+FBMDR_API fbmdr_status fbmdr_ctx_license_info(const fbmdr_ctx *ctx, fbmdr_license_info *out);
+/* Verify a token offline with fbmdr's built-in keys (no context needed). */
+FBMDR_API fbmdr_status fbmdr_verify_license(const char *token, fbmdr_license_info *out);
 
 /* Last error message of ctx (or of the calling thread when ctx is NULL).
  * Valid until the next call on the same context. Never NULL. */

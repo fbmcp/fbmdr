@@ -10,6 +10,7 @@
 #include "core/mmap.h"
 #include "core/simd.h"
 #include "host_api.h"
+#include "license/license.h"
 #include "pipeline.h"
 #include "registry.h"
 
@@ -30,6 +31,7 @@ struct fbmdr_ctx {
     Config                    cfg;
     std::unique_ptr<Registry> reg;
     std::string               base_dir; // directory of the config file
+    license::VerifiedLicense  license;  // checked before every report
     mutable std::mutex        err_mu;
     std::string               last_error;
     std::atomic<bool>         cancel{false};
@@ -80,6 +82,40 @@ template <typename F> fbmdr_status guarded(const fbmdr_ctx *ctx, F &&f) {
     }
 }
 
+void copy_cstr(char *dst, size_t cap, const std::string &src) {
+    size_t n = src.size() < cap - 1 ? src.size() : cap - 1;
+    std::memcpy(dst, src.data(), n);
+    dst[n] = '\0';
+}
+
+fbmdr_status write_license_info(const license::LicenseInfo &info, fbmdr_license_info *out) {
+    if (!out || out->size < sizeof(fbmdr_license_info)) return FBMDR_ERR_INVALID_ARG;
+    out->state         = (int32_t)info.state;
+    out->usable        = info.usable ? 1 : 0;
+    out->in_grace      = info.in_grace ? 1 : 0;
+    out->expiring_soon = info.expiring_soon ? 1 : 0;
+    out->status        = (int32_t)info.status;
+    out->max_major     = info.max_major;
+    out->expires_at    = info.expires_at;
+    out->grace_ends_at = info.grace_ends_at;
+    copy_cstr(out->customer, sizeof(out->customer), info.customer);
+    copy_cstr(out->license_id, sizeof(out->license_id), info.license_id);
+    return FBMDR_OK;
+}
+
+// FBMDR_OK when ctx's license is usable now; otherwise sets the error and
+// returns FBMDR_ERR_LICENSE_*.
+fbmdr_status check_license(const fbmdr_ctx *ctx) {
+    fbmdr_status st = license::CheckCachedLicense(ctx->license);
+    if (st != FBMDR_OK) {
+        license::LicenseState state = st == FBMDR_ERR_LICENSE_EXPIRED && ctx->license.initially_usable
+                                          ? license::LicenseState::kExpired
+                                          : ctx->license.info.state;
+        set_err(ctx, license::StateMessage(state));
+    }
+    return st;
+}
+
 std::string read_file(const std::string &path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) fail(FBMDR_ERR_NOT_FOUND, "cannot open config file: " + path);
@@ -102,6 +138,7 @@ fbmdr_status create_ctx(const char *json, size_t len, const std::string &base_di
         ctx->cfg      = parse_config(json, len);
         ctx->reg      = std::make_unique<Registry>();
         ctx->base_dir = base_dir;
+        ctx->license  = license::ResolveAndVerify({}, {});
         if (const char *env = std::getenv("FBMDR_PLUGIN_PATH")) {
             std::string list = env;
             size_t      i    = 0;
@@ -131,6 +168,7 @@ template <typename Body> fbmdr_status run_report(fbmdr_ctx *ctx, fbmdr_stats *st
         return FBMDR_ERR_INVALID_ARG;
     }
     if (stats) std::memset(stats, 0, sizeof(*stats));
+    if (fbmdr_status lst = check_license(ctx); lst != FBMDR_OK) return lst;
     ctx->cancel = false;
     MemTracker::reset_peak();
     uint64_t t0 = now_ns();
@@ -179,6 +217,9 @@ const char *fbmdr_status_str(fbmdr_status st) {
     case FBMDR_ERR_CANCELLED: return "cancelled";
     case FBMDR_ERR_UNSUPPORTED: return "not supported in this build";
     case FBMDR_ERR_INTERNAL: return "internal error";
+    case FBMDR_ERR_LICENSE_MISSING: return "no fbmdr license";
+    case FBMDR_ERR_LICENSE_INVALID: return "invalid fbmdr license";
+    case FBMDR_ERR_LICENSE_EXPIRED: return "fbmdr license expired";
     }
     return "unknown status";
 }
@@ -231,6 +272,38 @@ void fbmdr_ctx_free(fbmdr_ctx *ctx) {
         delete ctx;
     } catch (...) {
     }
+}
+
+fbmdr_status fbmdr_ctx_set_license(fbmdr_ctx *ctx, const char *path, const char *text) {
+    if (!ctx) return FBMDR_ERR_INVALID_ARG;
+    return guarded(ctx, [&] {
+        std::lock_guard<std::mutex> lock(ctx->run_mu);
+        if (ctx->running) fail(FBMDR_ERR_INVALID_ARG, "a report is running on this context");
+        ctx->license = license::ResolveAndVerify(text ? std::string_view(text) : std::string_view(),
+                                                 path ? std::string_view(path) : std::string_view());
+        if (ctx->license.info.status != FBMDR_OK) set_err(ctx, license::StateMessage(ctx->license.info.state));
+        return ctx->license.info.status;
+    });
+}
+
+fbmdr_status fbmdr_ctx_license_info(const fbmdr_ctx *ctx, fbmdr_license_info *out) {
+    if (!ctx) return FBMDR_ERR_INVALID_ARG;
+    license::LicenseInfo info = ctx->license.info;
+    fbmdr_status         now  = license::CheckCachedLicense(ctx->license);
+    if (now == FBMDR_ERR_LICENSE_EXPIRED && info.usable) {
+        info.state         = license::LicenseState::kExpired;
+        info.usable        = false;
+        info.in_grace      = false;
+        info.expiring_soon = false;
+        info.status        = now;
+    }
+    return write_license_info(info, out);
+}
+
+fbmdr_status fbmdr_verify_license(const char *token, fbmdr_license_info *out) {
+    return guarded(nullptr, [&] {
+        return write_license_info(license::VerifyWithDefaults(token ? std::string_view(token) : std::string_view()).info, out);
+    });
 }
 
 const char *fbmdr_last_error(const fbmdr_ctx *ctx) {
@@ -291,6 +364,7 @@ fbmdr_status fbmdr_stream_open(fbmdr_ctx *ctx, fbmdr_stream **out) {
             set_err(ctx, "a report is already running on this context");
             return FBMDR_ERR_INVALID_ARG;
         }
+        if (fbmdr_status lst = check_license(ctx); lst != FBMDR_OK) return lst;
         ctx->running = true;
     }
     ctx->cancel = false;

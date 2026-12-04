@@ -23,6 +23,9 @@ public enum Status
     Cancelled = 11,
     Unsupported = 12,
     Internal = 13,
+    LicenseMissing = 14,
+    LicenseInvalid = 15,
+    LicenseExpired = 16,
 }
 
 public enum ColumnType

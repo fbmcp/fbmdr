@@ -56,7 +56,10 @@ typedef enum fbmdr_status {
     FBMDR_ERR_HTTP        = 10, /* HTTP request failed after all retries     */
     FBMDR_ERR_CANCELLED   = 11, /* fbmdr_cancel() was called                 */
     FBMDR_ERR_UNSUPPORTED = 12, /* feature not compiled in                   */
-    FBMDR_ERR_INTERNAL    = 13
+    FBMDR_ERR_INTERNAL    = 13,
+    FBMDR_ERR_LICENSE_MISSING = 14, /* no fbmdr license was found           */
+    FBMDR_ERR_LICENSE_INVALID = 15, /* the license is not valid for fbmdr   */
+    FBMDR_ERR_LICENSE_EXPIRED = 16  /* the license expired (grace is over)  */
 } fbmdr_status;
 
 /* ---------------------------------------------------------------- types */

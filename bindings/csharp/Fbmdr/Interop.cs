@@ -115,6 +115,23 @@ public unsafe struct NativeStats
     public fixed byte Reporters[16 * 80];
 }
 
+/// <summary>fbmdr_license_info.</summary>
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct NativeLicenseInfo
+{
+    public uint Size;
+    public int State;
+    public int Usable;
+    public int InGrace;
+    public int ExpiringSoon;
+    public int Status;
+    public int MaxMajor;
+    public long ExpiresAt;
+    public long GraceEndsAt;
+    public fixed byte Customer[128];
+    public fixed byte LicenseId[64];
+}
+
 /// <summary>P/Invoke into the core library (libfbmdr). Only host applications use these;
 /// reporter plugins talk to the core through the HostApi table instead.</summary>
 public static unsafe class NativeMethods
@@ -131,6 +148,9 @@ public static unsafe class NativeMethods
     [DllImport(Lib)] public static extern void fbmdr_ctx_free(nint ctx);
     [DllImport(Lib)] public static extern byte* fbmdr_last_error(nint ctx);
     [DllImport(Lib)] public static extern void fbmdr_cancel(nint ctx);
+    [DllImport(Lib)] public static extern Status fbmdr_ctx_set_license(nint ctx, byte* path, byte* text);
+    [DllImport(Lib)] public static extern Status fbmdr_ctx_license_info(nint ctx, NativeLicenseInfo* info);
+    [DllImport(Lib)] public static extern Status fbmdr_verify_license(byte* token, NativeLicenseInfo* info);
     [DllImport(Lib)] public static extern Status fbmdr_register_reporter(nint ctx, ReporterVtable* vt);
     [DllImport(Lib)] public static extern Status fbmdr_load_plugin(nint ctx, byte* path);
     [DllImport(Lib)] public static extern nuint fbmdr_reporter_count(nint ctx);

@@ -80,6 +80,18 @@ if(NOT MSVC)
     target_compile_options(fbmdr_miniz PRIVATE -w)
 endif()
 
+# ------------------------------------------------------------------ license
+# The offline license check (fbmcp-l FBM1 tokens), the same code as fbme and
+# fbmp. Compiled as C++20 like theirs; its header (src/license/license.h) is C++17.
+# Every build trusts only the real keys in src/license/pubkeys.generated.h.
+string(TIMESTAMP FBMDR_BUILD_EPOCH_DEFAULT "%s" UTC)
+set(FBMDR_BUILD_EPOCH "${FBMDR_BUILD_EPOCH_DEFAULT}" CACHE STRING
+    "UTC build epoch seconds for the license clock-skew floor")
+add_library(fbmdr_license OBJECT src/license/license.cpp src/license/ed25519_verify.cpp)
+set_target_properties(fbmdr_license PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+target_include_directories(fbmdr_license PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_definitions(fbmdr_license PRIVATE FBMDR_BUILD_SHARED FBMDR_BUILD_EPOCH=${FBMDR_BUILD_EPOCH})
+
 # ------------------------------------------------------------------ core
 set(FBMDR_CORE_SOURCES
     src/core/log.cpp
@@ -143,7 +155,7 @@ if(FBMDR_CURL)
     list(APPEND FBMDR_LINK_LIBS CURL::libcurl)
 endif()
 
-set(FBMDR_ALL_OBJS $<TARGET_OBJECTS:fbmdr_objs> $<TARGET_OBJECTS:fbmdr_sqlite> $<TARGET_OBJECTS:fbmdr_miniz>)
+set(FBMDR_ALL_OBJS $<TARGET_OBJECTS:fbmdr_objs> $<TARGET_OBJECTS:fbmdr_license> $<TARGET_OBJECTS:fbmdr_sqlite> $<TARGET_OBJECTS:fbmdr_miniz>)
 
 # Shared library: the "core dll" plugins and applications load.
 add_library(fbmdr SHARED ${FBMDR_ALL_OBJS})
