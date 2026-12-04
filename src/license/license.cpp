@@ -18,11 +18,7 @@
 #include "license/ed25519_verify.h"
 
 #if defined(_WIN32)
-// NOMINMAX: windows.h must not define min/max macros, which break std::numeric_limits<T>::max().
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
+#include <windows.h>  // NOMINMAX is set for the whole build (CMakeLists.txt).
 #elif defined(__APPLE__)
 #include <dlfcn.h>
 #include <mach-o/dyld.h>

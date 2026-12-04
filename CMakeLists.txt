@@ -37,6 +37,11 @@ elseif(UNIX)
 endif()
 
 # ------------------------------------------------------------------ flags
+if(WIN32)
+    # windows.h (also pulled in by curl) must not define min/max macros: they break
+    # std::numeric_limits<T>::max() and std::min/std::max.
+    add_compile_definitions(NOMINMAX)
+endif()
 if(MSVC)
     add_compile_options(/W3 /utf-8)
 else()
