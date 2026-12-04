@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Ioannis Brant-Ioannidis
 # SPDX-License-Identifier: MIT
 
-# The release pipeline. It is the same in every fbmcp repository (fbmcp-docker/RELEASING.md).
+# The release pipeline. It is the same in every fbmcp repository (the fbmcp-release skill in fbmcp-skills).
 # Pushing a tag vX.Y.Z is the only thing that starts it; nothing runs on branch pushes or pull requests.
 #   1. version  the tag must equal the project version in CMakeLists.txt;
 #   2. ci       ci.yml builds and tests everything, and uploads the packages as dist-* artifacts;
