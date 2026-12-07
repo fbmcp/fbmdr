@@ -11,7 +11,7 @@
     <IsAotCompatible>true</IsAotCompatible>
     <RootNamespace>Fbmdr</RootNamespace>
     <AssemblyName>Fbmdr</AssemblyName>
-    <Version>2.0.0</Version>
+    <Version>3.0.0</Version>
     <Description>C# SDK for fbmdr: run reports and write reporters (as NativeAOT plugins or registered at runtime).</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>

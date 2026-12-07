@@ -37,7 +37,7 @@ extern "C" {
 #  define FBMDR_API __attribute__((visibility("default")))
 #endif
 
-#define FBMDR_VERSION_MAJOR 2
+#define FBMDR_VERSION_MAJOR 3
 #define FBMDR_VERSION_MINOR 0
 #define FBMDR_VERSION_PATCH 0
 
