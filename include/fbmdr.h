@@ -65,7 +65,7 @@ typedef struct fbmdr_stats {
 
 typedef void (*fbmdr_log_fn)(fbmdr_log_level level, const char *msg, void *user);
 
-/* License states (fbmcp-l FBM1 licenses). Same values as fbme and fbmp. */
+/* License states (fbmcp-l FBM1 licenses). */
 typedef enum fbmdr_license_state {
     FBMDR_LICENSE_STATE_VALID               = 0,
     FBMDR_LICENSE_STATE_EXPIRING_SOON       = 1,

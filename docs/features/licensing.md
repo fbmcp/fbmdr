@@ -56,6 +56,6 @@ From C#: `ctx.SetLicense(path, text)`, `ctx.GetLicenseInfo()` and `FbmdrContext.
 - Public keys are generated into `src/license/pubkeys.generated.h` by fbmcp-l (`export-pubkeys fbmdr`). Every build, test builds included, trusts only these real keys. No build trusts fbmcp-l's test keys.
 - The license code is compiled as C++20 (`fbmdr_license` in `CMakeLists.txt`), like fbme's and fbmp's; the rest of fbmdr stays C++17.
 - `FBMDR_BUILD_EPOCH` (CMake cache, default: the configure time) is the clock-skew floor.
-- The tests need a real license. `tests/CMakeLists.txt` takes `FBMDR_LICENSE` at configure time (CI: the `FBMDR_LICENSE` GitHub secret), else `../fbmcp-l/fbmdr/issued/fbmcp-ci.lic`, and passes it to every test that reports as `FBMDR_LICENSE`. Without one, those tests fail.
+- The tests need a real license. `tests/CMakeLists.txt` takes `FBMDR_LICENSE` at configure time (CI: the `FBMDR_LICENSE` GitHub secret) and passes it to every test that reports as `FBMDR_LICENSE`. Without one, those tests fail.
 - `tests/test_license.cpp` checks all golden vectors and the RFC 8032 Ed25519 vectors. It reads the test key from `testdata/license/vectors.json` (`testPublicKeyHex`) and gives it to the verifier itself. `testdata/license/expired.lic` is a real license that expired in January 2026.
 - `fbmdr-bench` and the examples report too, so they need `FBMDR_LICENSE` (or `fbmdr.lic`) as well.

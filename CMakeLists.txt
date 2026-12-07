@@ -86,8 +86,8 @@ if(NOT MSVC)
 endif()
 
 # ------------------------------------------------------------------ license
-# The offline license check (fbmcp-l FBM1 tokens), the same code as fbme and
-# fbmp. Compiled as C++20 like theirs; its header (src/license/license.h) is C++17.
+# The offline license check (fbmcp-l FBM1 tokens). Compiled as C++20; its header
+# (src/license/license.h) is C++17.
 # Every build trusts only the real keys in src/license/pubkeys.generated.h.
 string(TIMESTAMP FBMDR_BUILD_EPOCH_DEFAULT "%s" UTC)
 set(FBMDR_BUILD_EPOCH "${FBMDR_BUILD_EPOCH_DEFAULT}" CACHE STRING

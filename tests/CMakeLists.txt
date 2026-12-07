@@ -4,14 +4,8 @@
 set(FBMDR_TEST_TMP ${CMAKE_CURRENT_BINARY_DIR}/tmp)
 file(MAKE_DIRECTORY ${FBMDR_TEST_TMP})
 
-# A real license for the tests that report: FBMDR_LICENSE at configure time (CI: a GitHub secret),
-# else fbmcp-l's issued CI license next to this checkout. No build trusts fbmcp-l's test keys.
+# A real license for the tests that report: FBMDR_LICENSE at configure time (CI: a GitHub secret).
 set(FBMDR_TEST_LICENSE "$ENV{FBMDR_LICENSE}")
-set(FBMDR_CI_LICENSE_FILE "${PROJECT_SOURCE_DIR}/../fbmcp-l/fbmdr/issued/fbmcp-ci.lic")
-if(NOT FBMDR_TEST_LICENSE AND EXISTS "${FBMDR_CI_LICENSE_FILE}")
-    file(READ "${FBMDR_CI_LICENSE_FILE}" FBMDR_TEST_LICENSE)
-    string(STRIP "${FBMDR_TEST_LICENSE}" FBMDR_TEST_LICENSE)
-endif()
 if(NOT FBMDR_TEST_LICENSE)
     message(WARNING "No real fbmdr license: set FBMDR_LICENSE before configuring. Tests that report will fail.")
 endif()

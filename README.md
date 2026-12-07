@@ -31,7 +31,7 @@ cmake --install build --prefix /usr/local     # optional
 | `FBMDR_TEST_DOTNET` | OFF | Also test the C# examples (needs the .NET SDK). |
 
 Reports need an fbmdr license (fbmcp-l, product `fbmdr`): set `FBMDR_LICENSE` to the token, `FBMDR_LICENSE_FILE` to a file, or put `fbmdr.lic` next to the program ([docs/features/licensing.md](docs/features/licensing.md)).
-The tests use a real license: `FBMDR_LICENSE` at configure time, else `../fbmcp-l/fbmdr/issued/fbmcp-ci.lic`.
+The tests use a real license: set `FBMDR_LICENSE` before configuring.
 
 The build produces `libfbmdr` (shared), `libfbmdr_static` and the tools.
 

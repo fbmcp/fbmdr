@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Ioannis Brant-Ioannidis
 // SPDX-License-Identifier: MIT
 
-// fbmdr's offline license check (FBM1 tokens, fbmcp-l). The same verifier as fbme and fbmp.
+// fbmdr's offline license check (FBM1 tokens, fbmcp-l).
 // This header is C++17; license.cpp is compiled as C++20.
 
 #ifndef FBMDR_SRC_LICENSE_LICENSE_H_
