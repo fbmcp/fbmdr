@@ -201,6 +201,10 @@ const char *fbmdr_version(void) {
     return FBMDR_STR(FBMDR_VERSION_MAJOR) "." FBMDR_STR(FBMDR_VERSION_MINOR) "." FBMDR_STR(FBMDR_VERSION_PATCH);
 }
 
+int fbmdr_attest(const uint8_t nonce[32], uint8_t out_mac[64]) {
+    return license::Attest(fbmdr_version(), nonce, out_mac) ? FBMDR_OK : FBMDR_ERR_INVALID_ARG;
+}
+
 const char *fbmdr_status_str(fbmdr_status st) {
     switch (st) {
     case FBMDR_OK: return "ok";

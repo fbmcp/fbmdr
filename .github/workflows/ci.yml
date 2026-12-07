@@ -75,14 +75,22 @@ jobs:
         run: ctest --test-dir "$BUILD_DIR" -C Release --output-on-failure
 
       - name: Package
+        env:
+          INTEGRITY_SIGNING_KEY: ${{ secrets.INTEGRITY_SIGNING_KEY }}
+          INTEGRITY_KEY_ID: ${{ secrets.INTEGRITY_KEY_ID }}
+          REQUIRE_INTEGRITY_KEY: 'true'
         run: |
           pkg="fbmdr-${{ inputs.version }}-${{ matrix.name }}"
           cmake --install "$BUILD_DIR" --config Release --prefix "dist/$pkg"
           cp LICENSE README.md "dist/$pkg/"
-          cd dist
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             # fbmdr.dll needs libcurl and its dependencies at run time.
-            cp "$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/"*.dll "$pkg/bin/"
+            cp "$VCPKG_INSTALLATION_ROOT/installed/x64-windows/bin/"*.dll "dist/$pkg/bin/"
+          fi
+          node scripts/sign-manifest.mjs --dir "dist/$pkg" --product fbmdr --version "${{ inputs.version }}"
+          node scripts/verify-manifest.mjs --dir "dist/$pkg" --product fbmdr
+          cd dist
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
             7z a -tzip "$pkg.zip" "$pkg" > /dev/null
           else
             tar -czf "$pkg.tar.gz" "$pkg"

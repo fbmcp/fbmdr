@@ -102,6 +102,7 @@ FBMDR_API const char *fbmdr_version(void);
 FBMDR_API const char *fbmdr_status_str(fbmdr_status st);
 /* Comma separated list of compiled-in features, e.g. "neon,curl,sqlite". */
 FBMDR_API const char *fbmdr_features(void);
+FBMDR_API int fbmdr_attest(const uint8_t nonce[32], uint8_t out_mac[64]);
 
 /* ------------------------------------------------------------- logging */
 

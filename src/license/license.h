@@ -90,6 +90,11 @@ fbmdr_status CheckCachedLicense(const VerifiedLicense& cached);
 // Human readable reason for a license state, for fbmdr_last_error().
 const char* StateMessage(LicenseState state);
 
+// Computes an integrity attestation digest binding runtime crypto self-tests,
+// unmasked key material, library version, and caller nonce.
+bool Attest(std::string_view version, const uint8_t nonce[32],
+            uint8_t out_mac[64]);
+
 }  // namespace fbmdr::license
 
 #endif  // FBMDR_SRC_LICENSE_LICENSE_H_

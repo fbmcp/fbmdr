@@ -96,6 +96,21 @@ add_library(fbmdr_license OBJECT src/license/license.cpp src/license/ed25519_ver
 set_target_properties(fbmdr_license PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
 target_include_directories(fbmdr_license PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(fbmdr_license PRIVATE FBMDR_BUILD_SHARED FBMDR_BUILD_EPOCH=${FBMDR_BUILD_EPOCH})
+set(FBMDR_OBFUSCATE_FLAGS "")
+if(MSVC)
+    list(APPEND FBMDR_OBFUSCATE_FLAGS /Oi /Ob1)
+else()
+    list(APPEND FBMDR_OBFUSCATE_FLAGS -O3 -fomit-frame-pointer -ffunction-sections -fdata-sections)
+    if(NOT APPLE)
+        include(CheckCXXCompilerFlag)
+        check_cxx_compiler_flag("-fno-semantic-interposition" FBMDR_HAS_NO_SEMANTIC_INTERPOSITION)
+        if(FBMDR_HAS_NO_SEMANTIC_INTERPOSITION)
+            list(APPEND FBMDR_OBFUSCATE_FLAGS -fno-semantic-interposition)
+        endif()
+    endif()
+endif()
+set_source_files_properties(src/license/license.cpp src/license/ed25519_verify.cpp
+    PROPERTIES COMPILE_OPTIONS "${FBMDR_OBFUSCATE_FLAGS}")
 
 # ------------------------------------------------------------------ core
 set(FBMDR_CORE_SOURCES
@@ -167,6 +182,13 @@ add_library(fbmdr SHARED ${FBMDR_ALL_OBJS})
 target_include_directories(fbmdr PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(fbmdr PRIVATE ${FBMDR_LINK_LIBS})
 set_target_properties(fbmdr PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+if(MSVC)
+    target_link_options(fbmdr PRIVATE $<$<CONFIG:Release>:/DEBUG:NONE /OPT:REF /OPT:ICF>)
+elseif(APPLE)
+    target_link_options(fbmdr PRIVATE $<$<CONFIG:Release>:-Wl,-x -Wl,-S -Wl,-dead_strip>)
+else()
+    target_link_options(fbmdr PRIVATE $<$<CONFIG:Release>:-Wl,-s -Wl,--gc-sections>)
+endif()
 add_library(fbmdr::fbmdr ALIAS fbmdr)
 
 # Static library: used by tests (internals visible) and static embedding.

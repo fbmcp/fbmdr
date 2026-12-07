@@ -34,6 +34,103 @@ constexpr int64_t kSecondsPerDay = 86400;
 constexpr int64_t kClockSkewToleranceSeconds = 86400;
 constexpr size_t kMaxLicenseFileBytes = 16384;
 
+#ifdef FBMDR_BUILD_EPOCH
+constexpr uint64_t kObfSeed =
+    static_cast<uint64_t>(FBMDR_BUILD_EPOCH) ^ 0x739d25ab4e21f983ULL;
+#else
+constexpr uint64_t kObfSeed = 0x739d25ab4e21f983ULL;
+#endif
+
+template <size_t N, uint64_t Salt>
+struct ObfStr {
+  std::array<uint8_t, N> enc{};
+  consteval ObfStr(const char (&s)[N]) {
+    uint64_t k = Salt ^ (static_cast<uint64_t>(N) * 0x9e3779b97f4a7c15ULL);
+    for (size_t idx = 0; idx < N; ++idx) {
+      k ^= (k << 13);
+      k ^= (k >> 7);
+      k ^= (k << 17);
+      const uint8_t mask = static_cast<uint8_t>(
+          (k >> ((idx & 7U) * 8U)) ^ (idx * 0x5dU) ^ 0xa7U);
+      enc[idx] = static_cast<uint8_t>(static_cast<uint8_t>(s[idx]) ^ mask);
+    }
+  }
+  std::string Decode() const {
+    std::string out(N > 0 ? N - 1 : 0, '\0');
+    const volatile uint8_t* ep = enc.data();
+    uint64_t k = Salt ^ (static_cast<uint64_t>(N) * 0x9e3779b97f4a7c15ULL);
+    for (size_t idx = 0; idx < N; ++idx) {
+      k ^= (k << 13);
+      k ^= (k >> 7);
+      k ^= (k << 17);
+      if (idx + 1 < N) {
+        const volatile uint8_t m = static_cast<uint8_t>(
+            (k >> ((idx & 7U) * 8U)) ^ (idx * 0x5dU) ^ 0xa7U);
+        out[idx] = static_cast<char>(ep[idx] ^ m);
+      }
+    }
+    return out;
+  }
+};
+
+#define FBMDR_OBF(salt, lit)                                                \
+  ([]() -> std::string {                                                    \
+    static constexpr ObfStr<sizeof(lit), (kObfSeed ^ uint64_t{salt})> v(    \
+        lit);                                                               \
+    return v.Decode();                                                      \
+  }())
+
+template <size_t N, uint64_t Salt>
+struct MaskedBlob {
+  std::array<uint8_t, N> masked{};
+  std::array<uint8_t, N> mask{};
+  consteval MaskedBlob(const std::array<uint8_t, N>& src) {
+    uint64_t state = Salt ^ (static_cast<uint64_t>(N) * 0x9e3779b97f4a7c15ULL);
+    for (size_t idx = 0; idx < N; ++idx) {
+      state ^= (state << 13);
+      state ^= (state >> 7);
+      state ^= (state << 17);
+      const uint8_t m = static_cast<uint8_t>(state ^ (idx * 0x3dU));
+      mask[idx] = m;
+      masked[idx] = static_cast<uint8_t>(src[idx] ^ m);
+    }
+  }
+  void Decode(uint8_t* dst) const {
+    const volatile uint8_t* mp = masked.data();
+    const volatile uint8_t* sp = mask.data();
+    for (size_t idx = 0; idx < N; ++idx) {
+      dst[idx] = static_cast<uint8_t>(mp[idx] ^ sp[idx]);
+    }
+  }
+};
+
+struct MaskedKey {
+  std::string_view kid;
+  std::array<uint8_t, 32> masked_key{};
+  std::array<uint8_t, 32> mask{};
+};
+
+template <size_t N>
+consteval std::array<MaskedKey, N> BuildMaskedKeys(
+    const std::array<PublicKeyEntry, N>& src) {
+  std::array<MaskedKey, N> out{};
+  for (size_t kidx = 0; kidx < N; ++kidx) {
+    out[kidx].kid = src[kidx].kid;
+    uint64_t state =
+        kObfSeed ^ (static_cast<uint64_t>(kidx + 1U) * 0x9e3779b97f4a7c15ULL);
+    for (size_t bidx = 0; bidx < 32; ++bidx) {
+      state ^= (state << 13);
+      state ^= (state >> 7);
+      state ^= (state << 17);
+      const uint8_t m = static_cast<uint8_t>(state ^ (bidx * 0x3dU));
+      out[kidx].mask[bidx] = m;
+      out[kidx].masked_key[bidx] =
+          static_cast<uint8_t>(src[kidx].key[bidx] ^ m);
+    }
+  }
+  return out;
+}
+
 constexpr std::array<std::string_view, 0> kRevokedJtis = {};
 
 int DecodeB64UrlChar(unsigned char c) {
@@ -466,7 +563,8 @@ std::optional<std::string> ReadFileText(std::string_view utf8_path) {
 
 std::vector<std::filesystem::path> DefaultCandidatePaths() {
   std::vector<std::filesystem::path> paths;
-  paths.emplace_back("fbmdr.lic");
+  const std::string lic_name = FBMDR_OBF(0x5101ULL, "fbmdr.lic");
+  paths.emplace_back(lic_name);
 
 #if defined(_WIN32)
   HMODULE mod = nullptr;
@@ -477,27 +575,29 @@ std::vector<std::filesystem::path> DefaultCandidatePaths() {
     wchar_t buf[MAX_PATH];
     DWORD len = GetModuleFileNameW(mod, buf, MAX_PATH);
     if (len > 0 && len < MAX_PATH) {
-      paths.push_back(std::filesystem::path(buf).parent_path() / "fbmdr.lic");
+      paths.push_back(std::filesystem::path(buf).parent_path() / lic_name);
     }
   }
-  if (const char* pd = std::getenv("ProgramData"); pd != nullptr && *pd != '\0') {
-    paths.push_back(std::filesystem::path(pd) / "fbm" / "fbmdr.lic");
+  const std::string pd_env = FBMDR_OBF(0x5102ULL, "ProgramData");
+  if (const char* pd = std::getenv(pd_env.c_str()); pd != nullptr && *pd != '\0') {
+    const std::string vendor_dir = FBMDR_OBF(0x5103ULL, "fbm");
+    paths.push_back(std::filesystem::path(pd) / vendor_dir / lic_name);
   }
 #else
   Dl_info dl{};
   if (dladdr(reinterpret_cast<const void*>(&DefaultCandidatePaths), &dl) != 0 &&
       dl.dli_fname != nullptr) {
     paths.push_back(std::filesystem::path(dl.dli_fname).parent_path() /
-                    "fbmdr.lic");
+                    lic_name);
   }
 #if defined(__APPLE__)
   char exe_buf[4096];
   uint32_t exe_size = sizeof(exe_buf);
   if (_NSGetExecutablePath(exe_buf, &exe_size) == 0) {
-    paths.push_back(std::filesystem::path(exe_buf).parent_path() / "fbmdr.lic");
+    paths.push_back(std::filesystem::path(exe_buf).parent_path() / lic_name);
   }
 #endif
-  paths.emplace_back("/etc/fbm/fbmdr.lic");
+  paths.emplace_back(FBMDR_OBF(0x5104ULL, "/etc/fbm/fbmdr.lic"));
 #endif
   return paths;
 }
@@ -505,8 +605,19 @@ std::vector<std::filesystem::path> DefaultCandidatePaths() {
 }  // namespace
 
 std::vector<PublicKeyEntry> DefaultPublicKeys() {
-  std::vector<PublicKeyEntry> keys(kProductionPublicKeys.begin(),
-                                   kProductionPublicKeys.end());
+  static constexpr auto kMasked = BuildMaskedKeys(kProductionPublicKeys);
+  std::vector<PublicKeyEntry> keys;
+  keys.reserve(kMasked.size());
+  for (size_t kidx = 0; kidx < kMasked.size(); ++kidx) {
+    PublicKeyEntry entry{};
+    entry.kid = kMasked[kidx].kid;
+    const volatile uint8_t* mk = kMasked[kidx].masked_key.data();
+    const volatile uint8_t* ms = kMasked[kidx].mask.data();
+    for (size_t bidx = 0; bidx < 32; ++bidx) {
+      entry.key[bidx] = static_cast<uint8_t>(mk[bidx] ^ ms[bidx]);
+    }
+    keys.push_back(entry);
+  }
   return keys;
 }
 
@@ -550,7 +661,9 @@ VerifiedLicense VerifyToken(std::string_view token,
   const std::string_view prefix = trimmed.substr(0, dot1);
   const std::string_view payload_b64 = trimmed.substr(dot1 + 1, dot2 - dot1 - 1);
   const std::string_view sig_b64 = trimmed.substr(dot2 + 1);
-  if (prefix != "FBM1") return MakeResult(LicenseState::kInvalidFormat);
+  if (prefix != FBMDR_OBF(0x5105ULL, "FBM1")) {
+    return MakeResult(LicenseState::kInvalidFormat);
+  }
 
   std::vector<uint8_t> payload_bytes;
   std::vector<uint8_t> sig_bytes;
@@ -651,16 +764,18 @@ VerifiedLicense VerifyToken(std::string_view token,
 VerifiedLicense ResolveAndVerify(std::string_view explicit_text,
                                  std::string_view explicit_path) {
   std::string token;
+  const std::string env_text_name = FBMDR_OBF(0x5106ULL, "FBMDR_LICENSE");
+  const std::string env_file_name = FBMDR_OBF(0x5107ULL, "FBMDR_LICENSE_FILE");
   if (!explicit_text.empty()) {
     token.assign(explicit_text);
   } else if (!explicit_path.empty()) {
     std::optional<std::string> contents = ReadFileText(explicit_path);
     if (!contents.has_value()) return MakeResult(LicenseState::kMissing);
     token = std::move(*contents);
-  } else if (const char* env_text = std::getenv("FBMDR_LICENSE");
+  } else if (const char* env_text = std::getenv(env_text_name.c_str());
              env_text != nullptr && *env_text != '\0') {
     token.assign(env_text);
-  } else if (const char* env_path = std::getenv("FBMDR_LICENSE_FILE");
+  } else if (const char* env_path = std::getenv(env_file_name.c_str());
              env_path != nullptr && *env_path != '\0') {
     std::optional<std::string> contents = ReadFileText(env_path);
     if (!contents.has_value()) return MakeResult(LicenseState::kMissing);
@@ -688,13 +803,16 @@ VerifiedLicense ResolveAndVerify(std::string_view explicit_text,
   }
 
   const std::vector<PublicKeyEntry> keys = DefaultPublicKeys();
-  return VerifyToken(token, "fbmdr", FBMDR_VERSION_MAJOR, keys, CurrentUnixSeconds(),
-                     BuildEpochUnix(), RevokedJtis());
+  const std::string prod_name = FBMDR_OBF(0x5108ULL, "fbmdr");
+  return VerifyToken(token, prod_name, FBMDR_VERSION_MAJOR, keys,
+                     CurrentUnixSeconds(), BuildEpochUnix(), RevokedJtis());
 }
 
 VerifiedLicense VerifyWithDefaults(std::string_view token) {
-  return VerifyToken(token, "fbmdr", FBMDR_VERSION_MAJOR, DefaultPublicKeys(),
-                     CurrentUnixSeconds(), BuildEpochUnix(), RevokedJtis());
+  const std::string prod_name = FBMDR_OBF(0x5108ULL, "fbmdr");
+  return VerifyToken(token, prod_name, FBMDR_VERSION_MAJOR,
+                     DefaultPublicKeys(), CurrentUnixSeconds(),
+                     BuildEpochUnix(), RevokedJtis());
 }
 
 fbmdr_status CheckCachedLicense(const VerifiedLicense& cached) {
@@ -707,21 +825,118 @@ fbmdr_status CheckCachedLicense(const VerifiedLicense& cached) {
 
 const char* StateMessage(LicenseState state) {
   switch (state) {
-    case LicenseState::kValid: return "license is valid";
-    case LicenseState::kExpiringSoon: return "license expires soon";
-    case LicenseState::kGracePeriod: return "license expired and is in its grace period";
-    case LicenseState::kMissing: return "no fbmdr license: set FBMDR_LICENSE or FBMDR_LICENSE_FILE, or put fbmdr.lic next to the program";
-    case LicenseState::kInvalidFormat: return "the fbmdr license is not a valid FBM1 token";
-    case LicenseState::kUnknownKey: return "the fbmdr license is signed with an unknown key";
-    case LicenseState::kInvalidSignature: return "the fbmdr license signature is invalid";
-    case LicenseState::kWrongProduct: return "the license is not for fbmdr";
-    case LicenseState::kUnsupportedVersion: return "the fbmdr license does not cover this major version";
-    case LicenseState::kRevoked: return "the fbmdr license was revoked";
-    case LicenseState::kClockSkew: return "the system clock is set before the license or build date";
-    case LicenseState::kNotYetValid: return "the fbmdr license is not valid yet";
-    case LicenseState::kExpired: return "the fbmdr license has expired";
+    case LicenseState::kValid: {
+      static const std::string s = FBMDR_OBF(0x6201ULL, "license is valid");
+      return s.c_str();
+    }
+    case LicenseState::kExpiringSoon: {
+      static const std::string s = FBMDR_OBF(0x6202ULL, "license expires soon");
+      return s.c_str();
+    }
+    case LicenseState::kGracePeriod: {
+      static const std::string s =
+          FBMDR_OBF(0x6203ULL, "license expired and is in its grace period");
+      return s.c_str();
+    }
+    case LicenseState::kMissing: {
+      static const std::string s = FBMDR_OBF(
+          0x6204ULL,
+          "no fbmdr license: set FBMDR_LICENSE or FBMDR_LICENSE_FILE, or put fbmdr.lic next to the program");
+      return s.c_str();
+    }
+    case LicenseState::kInvalidFormat: {
+      static const std::string s =
+          FBMDR_OBF(0x6205ULL, "the fbmdr license is not a valid FBM1 token");
+      return s.c_str();
+    }
+    case LicenseState::kUnknownKey: {
+      static const std::string s =
+          FBMDR_OBF(0x6206ULL, "the fbmdr license is signed with an unknown key");
+      return s.c_str();
+    }
+    case LicenseState::kInvalidSignature: {
+      static const std::string s =
+          FBMDR_OBF(0x6207ULL, "the fbmdr license signature is invalid");
+      return s.c_str();
+    }
+    case LicenseState::kWrongProduct: {
+      static const std::string s =
+          FBMDR_OBF(0x6208ULL, "the license is not for fbmdr");
+      return s.c_str();
+    }
+    case LicenseState::kUnsupportedVersion: {
+      static const std::string s = FBMDR_OBF(
+          0x6209ULL, "the fbmdr license does not cover this major version");
+      return s.c_str();
+    }
+    case LicenseState::kRevoked: {
+      static const std::string s =
+          FBMDR_OBF(0x620aULL, "the fbmdr license was revoked");
+      return s.c_str();
+    }
+    case LicenseState::kClockSkew: {
+      static const std::string s = FBMDR_OBF(
+          0x620bULL, "the system clock is set before the license or build date");
+      return s.c_str();
+    }
+    case LicenseState::kNotYetValid: {
+      static const std::string s =
+          FBMDR_OBF(0x620cULL, "the fbmdr license is not valid yet");
+      return s.c_str();
+    }
+    case LicenseState::kExpired: {
+      static const std::string s =
+          FBMDR_OBF(0x620dULL, "the fbmdr license has expired");
+      return s.c_str();
+    }
   }
-  return "unknown license state";
+  static const std::string s_unk = FBMDR_OBF(0x620eULL, "unknown license state");
+  return s_unk.c_str();
+}
+
+bool Attest(std::string_view version, const uint8_t nonce[32],
+            uint8_t out_mac[64]) {
+  if (nonce == nullptr || out_mac == nullptr) return false;
+
+  static constexpr std::array<uint8_t, 32> kSelfTestPubRaw = {
+      0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe,
+      0xd3, 0xc9, 0x64, 0x07, 0x3a, 0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6,
+      0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a};
+  static constexpr std::array<uint8_t, 64> kSelfTestSigRaw = {
+      0xe5, 0x56, 0x43, 0x00, 0xc3, 0x60, 0xac, 0x72, 0x90, 0x86, 0xe2,
+      0xcc, 0x80, 0x6e, 0x82, 0x8a, 0x84, 0x87, 0x7f, 0x1e, 0xb8, 0xe5,
+      0xd9, 0x74, 0xd8, 0x73, 0xe0, 0x65, 0x22, 0x49, 0x01, 0x55, 0x5f,
+      0xb8, 0x82, 0x15, 0x90, 0xa3, 0x3b, 0xac, 0xc6, 0x1e, 0x39, 0x70,
+      0x1c, 0xf9, 0xb4, 0x6b, 0xd2, 0x5b, 0xf5, 0xf0, 0x59, 0x5b, 0xbe,
+      0x24, 0x65, 0x51, 0x41, 0x43, 0x8e, 0x7a, 0x10, 0x0b};
+
+  static constexpr MaskedBlob<32, kObfSeed ^ 0x6101ULL> kTestPubMasked(
+      kSelfTestPubRaw);
+  static constexpr MaskedBlob<64, kObfSeed ^ 0x6102ULL> kTestSigMasked(
+      kSelfTestSigRaw);
+
+  uint8_t pub[32];
+  uint8_t sig[64];
+  kTestPubMasked.Decode(pub);
+  kTestSigMasked.Decode(sig);
+
+  if (!VerifyEd25519(nullptr, 0, sig, pub)) return false;
+  sig[0] ^= 0x01U;
+  if (VerifyEd25519(nullptr, 0, sig, pub)) return false;
+
+  const std::vector<PublicKeyEntry> keys = DefaultPublicKeys();
+  if (keys.empty()) return false;
+
+  const std::string tag = FBMDR_OBF(0x6103ULL, "FBMATTEST1|fbmdr|");
+  std::vector<uint8_t> msg;
+  msg.reserve(tag.size() + version.size() + 1U + 32U + 32U);
+  msg.insert(msg.end(), tag.begin(), tag.end());
+  msg.insert(msg.end(), version.begin(), version.end());
+  msg.push_back('|');
+  msg.insert(msg.end(), nonce, nonce + 32);
+  msg.insert(msg.end(), keys[0].key.begin(), keys[0].key.end());
+  Sha512(msg.data(), msg.size(), out_mac);
+  return true;
 }
 
 }  // namespace fbmdr::license
