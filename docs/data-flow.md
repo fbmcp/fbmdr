@@ -1,7 +1,7 @@
 # Data flow: one input, end to end
 
 This page follows three NDJSON lines through fbmdr, from the bytes that come in to the files that go out.
-The input has the shape fbmcp-w writes (see [system.md](system.md)); fbmdr does not care, any JSON works.
+Any JSON or NDJSON works as input.
 
 ## The example
 

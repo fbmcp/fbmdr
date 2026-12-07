@@ -7,8 +7,6 @@
 It reads JSON or NDJSON with a structure you describe, turns it into typed columns, and writes the rows to CSV, JSON, XLSX, SQLite, DuckDB, any HTTP API, or your own reporters in C, C++ or C#.
 Memory stays bounded however large the input is, and every core is used.
 
-In the fbmcp system, fbmdr is the last library of an fbmcp-w run: fbme extracts, fbmp parses, fbmdr reports ([docs/system.md](docs/system.md)).
-
 ## Build and test
 
 Requirements: CMake 3.20+, a C++17 compiler, libcurl (for the HTTP reporter). SQLite and miniz are vendored.
@@ -67,7 +65,6 @@ More configs are in `examples/configs/`.
 
 ## Documentation
 
-- [docs/system.md](docs/system.md): the six fbmcp repositories, how they talk, and where fbmdr fits.
 - [docs/architecture.md](docs/architecture.md): fbmdr's modules and how they connect.
 - [docs/data-flow.md](docs/data-flow.md): one input followed from bytes to output files.
 - Features
