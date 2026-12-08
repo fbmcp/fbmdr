@@ -25,6 +25,8 @@ cmake --install build --prefix /usr/local     # optional
 | `FBMDR_DUCKDB` | OFF | DuckDB reporter (downloads libduckdb unless `FBMDR_DUCKDB_DIR` is set). |
 | `FBMDR_REPORTER_<NAME>` | ON | Turn single built-in reporters off, e.g. `FBMDR_REPORTER_XLSX`. |
 | `FBMDR_SANITIZE` / `FBMDR_TSAN` | OFF | ASan + UBSan / ThreadSanitizer builds. |
+| `FBMDR_HARDEN` | ON | Exploit mitigations: stack protector, `_FORTIFY_SOURCE`, stack clash probes, full RELRO on Linux, Control Flow Guard on Windows (`cmake/FbmdrHardening.cmake`). Off in sanitizer and fuzzer builds. |
+| `FBMDR_BUILD_FUZZERS` | OFF | libFuzzer targets for the config parser and the JSON records input (clang; `fuzz/CMakeLists.txt` says how to run them). |
 | `FBMDR_BUILD_TESTS`, `FBMDR_BUILD_BENCH`, `FBMDR_BUILD_TOOLS` | ON | Tests, `fbmdr-bench`, `fbmdr-cli` and `gen-data`. |
 | `FBMDR_TEST_DOTNET` | OFF | Also test the C# examples (needs the .NET SDK). |
 

@@ -200,6 +200,7 @@ See [features/file-reporters.md](features/file-reporters.md) and [features/http-
 | `bindings/csharp/Fbmdr/` | C# SDK (.NET 8): `FbmdrContext` wraps the C API; `Reporter`, `BatchView` and `ReporterExport` let C# code be a reporter. `Interop.cs` mirrors the ABI structs. |
 | `tools/fbmdr-cli/` | Command line front end. See [features/cli-and-tools.md](features/cli-and-tools.md). |
 | `tools/gen-data/` | Synthetic JSON/NDJSON generator. |
+| `fuzz/` | libFuzzer targets for `parse_config` and the JSON records input (`-DFBMDR_BUILD_FUZZERS=ON`). |
 | `bench/` | `fbmdr-bench`. See [performance/benchmarks.md](performance/benchmarks.md). |
 | `tests/` | C++ unit tests (`core`, `json`), API tests through the shared library (`api`), the C example (`example_c`), Python end-to-end tests of `fbmdr-cli` and the HTTP reporter (`integration`), and the C# examples (`dotnet_examples`, with `-DFBMDR_TEST_DOTNET=ON`). |
 | `vendor/` | SQLite amalgamation and miniz, pinned (see each `SOURCE.txt`). |

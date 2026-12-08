@@ -33,6 +33,11 @@ RFC 4180 text.
 
 Timestamps are written as ISO 8601 UTC text, for example `2024-11-29T10:00:00Z`.
 
+A text value or column name that starts with `=`, `+`, `-`, `@`, a tab or a carriage return always gets a `'` in front
+(`src/encode/encode.cpp`). Excel and other spreadsheets then show it as text instead of running it as a formula (CSV
+injection): `=HYPERLINK("http://x")` is written as `'=HYPERLINK("http://x")`. Numbers are not changed. No option turns
+this off. The same applies to CSV sent by the `http` reporter and the C API.
+
 ## `json` (`src/reporters/json/json_reporter.cpp`)
 
 | Key | Default | Meaning |

@@ -184,14 +184,18 @@ void JsonEncoder::encode_rows(const fbmdr_batch *b, const RowSel &sel, const cha
 // ------------------------------------------------------------------ CSV
 
 void csv_append_field(Buf &out, const char *s, size_t n, const CsvOptions &o) {
-    const char *end   = s + n;
-    bool        quote = o.quote_all || (n > 0 && (s[0] == ' ' || s[n - 1] == ' '));
+    const char *end     = s + n;
+    bool        formula = n > 0 &&
+                   (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@' || s[0] == '\t' || s[0] == '\r');
+    bool        quote   = o.quote_all || (n > 0 && (s[0] == ' ' || s[n - 1] == ' '));
     if (!quote && simd::find_csv_special(s, end, o.delimiter, o.quote) != end) quote = true;
     if (!quote) {
+        if (formula) out.push('\'');
         out.append(s, n);
         return;
     }
     out.push(o.quote);
+    if (formula) out.push('\'');
     while (s < end) {
         const char *q = (const char *)std::memchr(s, o.quote, (size_t)(end - s));
         if (!q) {

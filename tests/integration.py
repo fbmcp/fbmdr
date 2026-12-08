@@ -165,6 +165,16 @@ def test_http(data_nd):
         check(len(entries) == 20 and all(e["method"] == "PUT" for e in entries), "per_row requests")
         body = json.loads(sorted(entries, key=lambda e: int(e["path"].split("/")[-1]))[0]["body"])
         check(body["n"].startswith("user_") and body["at"].startswith("2026-"), f"template body {body}")
+
+        # 4) only http and https: a file:// url must not read or write a local file
+        target = os.path.join(A.tmp, "proto.txt")
+        if os.path.exists(target):
+            os.remove(target)
+        proto = {"input": {"fields": FIELDS},
+                 "reporters": [{"type": "http", "method": "PUT", "url": "file://" + target, "retry": {"max": 0}}]}
+        st, p = run_cli(["-i", small], proto, expect_ok=False)
+        check(not os.path.exists(target), "file:// url wrote a local file")
+        check(b"rotocol" in p.stderr, f"protocol refusal message: {p.stderr[:200]}")
     finally:
         srv.terminate()
 

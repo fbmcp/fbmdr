@@ -61,6 +61,7 @@ More examples: `examples/configs/http_bulk.json`, `http_per_row.json`, `http_for
 | `on_failure` | `fail` | After the last retry: `fail` ends the report with `FBMDR_ERR_HTTP`, `skip` counts the rows as failures and goes on, `dead_letter` also writes the request to `dead_letter_path`. |
 | `dead_letter_path` | required with `dead_letter` | Appends one JSON line per failed request: `{"url","status","rows","body"}` (the body is `"<gzip>"` when compressed). |
 | `verify_tls`, `ca_file`, `proxy`, `http2` | true, none, none, true | Transport settings. |
+| (protocols) | http, https | Fixed. libcurl is limited to HTTP and HTTPS, also after a redirect, so a `url` like `file://` or `gopher://` is refused (`src/http_client.cpp`). |
 
 `Content-Type` is set from the body format (`application/json`, `application/x-ndjson`, `text/csv`, `application/x-www-form-urlencoded`) unless a header sets it.
 A retry waits a random 50-100% of the backoff (jitter), and at least as long as the server's `Retry-After` (`src/http_client.cpp:202`).

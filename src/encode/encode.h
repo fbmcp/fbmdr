@@ -54,6 +54,8 @@ struct CsvOptions {
     bool        bool_as_int = false; // 1/0 instead of true/false
 };
 
+// Writes one text field. A field that starts with = + - @ tab or CR always gets a ' in front, so a spreadsheet shows
+// it as text instead of running it as a formula (CSV injection). There is no way to turn this off.
 void csv_append_field(Buf &out, const char *s, size_t n, const CsvOptions &o);
 void csv_encode_header(const fbmdr_column *cols, uint32_t n, const CsvOptions &o, Buf &out);
 void csv_encode_header(const fbmdr_field *fields, uint32_t n, const CsvOptions &o, Buf &out);

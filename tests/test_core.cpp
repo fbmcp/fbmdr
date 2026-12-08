@@ -223,6 +223,24 @@ static fbmdr_batch make_batch(std::vector<fbmdr_column> &cols, uint64_t rows) {
     return b;
 }
 
+TEST(csv_escapes_formulas) {
+    CsvOptions o;
+    auto field = [&](const char *s) {
+        Buf b;
+        csv_append_field(b, s, std::strlen(s), o);
+        return std::string(b.data(), b.size());
+    };
+    CHECK_EQ(field("=HYPERLINK(\"http://x\")"), std::string("\"'=HYPERLINK(\"\"http://x\"\")\""));
+    CHECK_EQ(field("+1"), std::string("'+1"));
+    CHECK_EQ(field("-2"), std::string("'-2"));
+    CHECK_EQ(field("@SUM(A1)"), std::string("'@SUM(A1)"));
+    CHECK_EQ(field("\tx"), std::string("'\tx"));
+    CHECK_EQ(field("plain"), std::string("plain"));
+    CHECK_EQ(field(""), std::string(""));
+    o.quote_all = true;
+    CHECK_EQ(field("=1+1"), std::string("\"'=1+1\""));
+}
+
 TEST(encoders) {
     int64_t   ids[2]   = {1, -2};
     double    amt[2]   = {1.5, NAN};

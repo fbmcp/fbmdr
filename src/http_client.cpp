@@ -65,6 +65,15 @@ size_t header_cb(char *p, size_t sz, size_t n, void *ud) {
 void configure_easy(CURL *e, const HttpRequest &r, const HttpPolicy &pol, curl_slist **hdrs, std::string *resp,
                     HeaderCapture *hc, char *errbuf) {
     curl_easy_setopt(e, CURLOPT_URL, r.url.c_str());
+    // Only HTTP and HTTPS, also after a redirect: a reporter url like file:// or gopher:// must not reach other
+    // protocols libcurl was built with.
+#if LIBCURL_VERSION_NUM >= 0x075500
+    curl_easy_setopt(e, CURLOPT_PROTOCOLS_STR, "http,https");
+    curl_easy_setopt(e, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#else
+    curl_easy_setopt(e, CURLOPT_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
+    curl_easy_setopt(e, CURLOPT_REDIR_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
+#endif
     curl_easy_setopt(e, CURLOPT_CUSTOMREQUEST, r.method.c_str());
     if (r.method == "GET" || r.method == "HEAD") {
         if (r.method == "HEAD") curl_easy_setopt(e, CURLOPT_NOBODY, 1L);

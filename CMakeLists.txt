@@ -27,6 +27,7 @@ option(FBMDR_TSAN         "Build with ThreadSanitizer" OFF)
 option(FBMDR_BUILD_TESTS  "Build tests" ON)
 option(FBMDR_BUILD_BENCH  "Build benchmarks" ON)
 option(FBMDR_BUILD_TOOLS  "Build fbmdr-cli and gen-data" ON)
+option(FBMDR_BUILD_FUZZERS "Build the libFuzzer targets (clang only)" OFF)
 
 include(GNUInstallDirs)
 # Installed binaries find libfbmdr next to them (relocatable install).
@@ -65,6 +66,25 @@ endif()
 if(FBMDR_TSAN AND NOT MSVC)
     add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
     add_link_options(-fsanitize=thread)
+endif()
+include(cmake/FbmdrHardening.cmake)
+
+# Fuzzing: coverage instrumentation for everything; the fuzz targets add the libFuzzer runtime (FBMDR_FUZZER_LINK).
+if(FBMDR_BUILD_FUZZERS)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang")
+        # Apple clang ships no libFuzzer runtime: link Homebrew LLVM's, with the libc++ it was built against.
+        file(GLOB FBMDR_FUZZER_RUNTIME /opt/homebrew/opt/llvm/lib/clang/*/lib/darwin/libclang_rt.fuzzer_osx.a)
+        if(NOT FBMDR_FUZZER_RUNTIME)
+            message(FATAL_ERROR "libFuzzer runtime not found: brew install llvm")
+        endif()
+        list(GET FBMDR_FUZZER_RUNTIME 0 FBMDR_FUZZER_RUNTIME)
+        add_compile_options(-fsanitize-coverage=inline-8bit-counters,pc-table,trace-cmp)
+        set(FBMDR_FUZZER_LINK ${FBMDR_FUZZER_RUNTIME} -L/opt/homebrew/opt/llvm/lib/c++
+            -Wl,-rpath,/opt/homebrew/opt/llvm/lib/c++)
+    else()
+        add_compile_options(-fsanitize=fuzzer-no-link)
+        set(FBMDR_FUZZER_LINK -fsanitize=fuzzer)
+    endif()
 endif()
 
 # ------------------------------------------------------------------ vendor
@@ -219,6 +239,10 @@ endif()
 
 if(FBMDR_BUILD_BENCH)
     add_subdirectory(bench)
+endif()
+
+if(FBMDR_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
 endif()
 
 # ------------------------------------------------------------------ install

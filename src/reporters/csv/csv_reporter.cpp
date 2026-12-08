@@ -13,6 +13,8 @@
 //   quote_all   quote every field, default false
 //   bool_as_int write 1/0 instead of true/false, default false
 //   append      append to an existing file (no header), default false
+// Text that starts with = + - @ tab or CR always gets a ' in front, so spreadsheets do not run it as a formula
+// (CSV injection, encode.h). No option turns this off.
 #include "reporters/builtin.h"
 
 namespace fbmdr {
