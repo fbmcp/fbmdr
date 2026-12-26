@@ -1,215 +1,102 @@
-# Architecture of fbmdr
+# fbmdr Internal Architecture
 
-fbmdr is one shared library (`libfbmdr`, the "core") with a C API, plus reporters that plug into it through one C ABI.
-This page names every module, what it owns, and how the modules connect.
+`fbmdr` is a C++17 (with a C++20 license module) shared library (`libfbmdr`) and static library (`libfbmdr_static`) that streams JSON or NDJSON records through a bounded-memory multi-threaded pipeline into typed columnar batches, then dispatches those batches to one or more reporters.
 
-## The big picture
+## High-Level Data Flow
 
-fbmdr runs inside its caller's process.
-
-```mermaid
-flowchart LR
-  app["Caller<br/>(C, C++, .NET through bindings/csharp,<br/>or fbmdr-cli)"]
-  subgraph proc["Caller's process"]
-    api["C API<br/>include/fbmdr.h"]
-    core["libfbmdr core"]
-    rep["Reporters<br/>built-in, plugins,<br/>host-registered"]
-  end
-  cfg[("Config JSON<br/>input schema + reporters")]
-  lic[("fbmdr.lic<br/>or token string")]
-  in[("JSON or NDJSON<br/>file, buffer or stream")]
-  files[("CSV, JSON, XLSX,<br/>SQLite, DuckDB files")]
-  http["HTTP APIs"]
-
-  app --> api --> core
-  cfg --> core
-  lic --> core
-  in --> core
-  core -- "batches, in order" --> rep
-  rep --> files
-  rep -- "libcurl" --> http
+```text
+Input (MappedFile / memory buffer / fbmdr_stream)
+  |
+  v
+[Producer (caller thread)]
+  - Format detection (auto / json / ndjson)
+  - JSON navigation (RecordsPath) + 64-byte SIMD Stage-1 ElementScanner
+  - Cuts input into Chunks (chunk_kb), acquires bounded chunk token (Semaphore)
+  |
+  v
+[Worker ThreadPool (runtime.threads)]
+  - Takes a reusable RecordMapper (compiled key trie over input.fields)
+  - Acquires a pooled Batch with bump Arena
+  - Parses each record in one pass; skips non-schema subtrees via SIMD
+  - Commits typed column values + per-column validity bitmaps
+  |
+  v
+[Ordered Dispatch (dispatch_mu_)]
+  - If preserve_order=true, reorders completed Chunks by sequence number
+  - Assigns monotonic batch index and global first_row offset
+  - Sets batch reference count = number of active reporters
+  - Pushes Batch* to each reporter's bounded Queue
+  |
+  v
+[Reporter Threads (1 dedicated thread per configured reporter)]
+  - Calls vtable->write_batch(state, &batch->pub)
+  - Reporters may use host->parallel_for() on the core ThreadPool
+  - Releases Batch reference when done; last release recycles Batch and frees chunk token
+  - For MappedFile inputs, contiguous finished byte ranges >= 8 MiB trigger page release
 ```
 
-Inside the library:
+## Core Subsystems
 
-```mermaid
-flowchart TB
-  capi["C API<br/>src/fbmdr.cpp (guarded, contexts, license check)"]
-  cfg["Config<br/>src/config.*, schema.*, json/dom.*, json/path.*"]
-  reg["Registry<br/>src/registry.*: reporter types"]
-  subgraph pipe["Pipeline (src/pipeline.*)"]
-    prod["Producer (caller's thread)<br/>json/splitter.*, json/stage1.h:<br/>find records, cut chunks"]
-    work["Workers (thread pool)<br/>json/mapper.*, batch.*:<br/>records → columnar batches"]
-    disp["Ordered dispatch<br/>chunks in input order"]
-    rthr["One thread per reporter<br/>write_batch"]
-    prod --> work --> disp --> rthr
-  end
-  vt["fbmdr_reporter_vtable<br/>include/fbmdr_reporter.h"]
-  reps["Reporters<br/>src/reporters/*, plugins, host"]
-  host["fbmdr_host_api<br/>src/host_api.*"]
-  helpers["encode/*, file and zip writers,<br/>http_client.*, core/threads.*"]
-  lic["src/license/"]
+### 1. Context, Configuration, and Schema (`src/fbmdr.cpp`, `src/config.cpp`, `src/schema.cpp`)
 
-  capi --> cfg
-  capi --> lic
-  capi --> pipe
-  capi --> reg
-  reg --> vt
-  rthr --> vt --> reps
-  reps --> host --> helpers
-```
+- `fbmdr_ctx` owns the parsed `Config`, a `Registry` of reporters, the config file's `base_dir` (for resolving relative plugin paths), the verified `VerifiedLicense`, an atomic cancellation flag, an error string mutex, and a `run_mu` mutex enforcing at most one active report per context. Different contexts are independent.
+- `parse_config()` parses the configuration JSON into an internal DOM (`src/json/dom.cpp`), expands `${env:NAME}` and `${env:NAME:-default}` recursively across all strings, validates `runtime`, `input`, and `reporters`, and compiles `input.records` (`RecordsPath`) and `input.fields` (`Schema`).
+- On context creation, if the `FBMDR_PLUGIN_PATH` environment variable is set (`:`-separated on POSIX, `;`-separated on Windows), every `.so`/`.dylib`/`.dll` in those directories is loaded into the context's `Registry`.
 
-### One report, in order
+### 2. SIMD Byte Scanning and Stage-1 JSON Splitting (`src/core/simd.h`, `src/json/stage1.h`, `src/json/splitter.cpp`)
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant App as Caller
-  participant API as C API
-  participant P as Pipeline
-  participant W as Workers
-  participant D as Ordered dispatch
-  participant R as Reporter thread(s)
+- `src/core/simd.h` selects NEON (`__ARM_NEON`), AVX2 (`__AVX2__`), SSE2 (`__SSE2__`/`_M_X64`), or scalar fallback at compile time. `fbmdr_features()` reports the active backend (`neon`, `avx2`, `sse2`, or `scalar`) plus compiled optional modules (`curl`, `sqlite`, `xlsx`, `duckdb`).
+- `navigate()` walks from the JSON root to the array designated by `input.records` without constructing a DOM. Unmatched branches are skipped using `skip_value()`.
+- `ElementScanner` processes 64-byte blocks with `stage1::classify()` to compute bitmasks for quotes, backslashes, and structural tokens (`{`, `}`, `[`, `]`, `,`), resolves escaped quotes via `stage1::find_escaped()`, and tracks string state via `stage1::prefix_xor()`. It emits `[begin, end)` element spans incrementally and can pause at any byte boundary for streaming input.
 
-  App->>API: fbmdr_ctx_create_from_config(_file)
-  API->>API: parse config, verify license once, fill registry
-  App->>API: fbmdr_report_file / _buffer, or fbmdr_stream_open + _feed
-  API->>API: check cached license
-  API->>P: build pipeline, open reporters
-  loop input
-    P->>P: find records, cut a chunk (bounded by chunk tokens)
-    P->>W: map chunk to batches
-    W->>D: finished chunk
-    D->>R: batches in input order
-    R->>R: write_batch (encode, write, send)
-  end
-  Note over App,API: the report call returns at the end of input (fbmdr_stream_close for a stream)
-  API->>R: close reporters, flush
-  API-->>App: status and stats
-```
+### 3. Single-Pass Trie Record Mapper (`src/json/mapper.h`, `src/json/mapper.cpp`)
 
-## Modules
+- `RecordMapper` compiles all field paths in `Schema` into a static trie of `Node`s keyed by object property name or array index.
+- Each worker borrows a `RecordMapper` from the pipeline's mapper pool (`mappers_`).
+- For every record, the mapper traverses the JSON once. Keys or array indices not present in the current trie node are skipped directly with SIMD scanning.
+- Unescaped JSON strings and raw `json` fields are stored as zero-copy `fbmdr_str` views pointing directly into the input segment (kept alive by the chunk's `std::shared_ptr<void> keep`). Escaped JSON strings are decoded into the batch's bump `Arena` via `json_unescape()`.
+- Missing fields receive their configured `default` value if set, otherwise `NULL` (or trigger a row error if `required: true`).
 
-### Public headers (`include/`)
+### 4. Columnar Batches and Memory Accounting (`src/batch.h`, `src/batch.cpp`, `src/core/memory.h`, `src/core/mmap.h`)
 
-| File | Role |
-|---|---|
-| `fbmdr.h` | The C API: contexts, reports (file, buffer, stream), cancel, plugins, logging, stats. Pure C11. |
-| `fbmdr_reporter.h` | The reporter ABI. It is the only contract between the core and any reporter: column types, the batch layout, the reporter vtable, the host API table, and the plugin entry point. |
-| `fbmdr.hpp` | A header-only C++ SDK on top of the ABI: `fbmdr::Reporter`, `BatchView`, `Options`, `vtable_for<T>()`, `FBMDR_EXPORT_REPORTERS`. The built-in reporters use it too. |
+- `Batch` uses a struct-of-arrays layout (`fbmdr_batch` containing `fbmdr_column` entries):
+  - Fixed-width columns (`bool` 1B, `int32`/`float32` 4B, `int64`/`float64`/`timestamp` 8B) and `fbmdr_str` arrays (`string`/`json`, 16B) are allocated from the batch's `Arena`.
+  - Each column has a packed LSB-first validity bitmap (`validity[row >> 3] & (1 << (row & 7))`). When `Batch::finish()` runs, columns with no nulls publish `validity = NULL` so reporters can skip null checks.
+- `Arena` allocates from large blocks (default 1 MiB) using pointer bumps. On `Arena::reset()`, multiple blocks are consolidated into a single block of their combined size so steady-state execution avoids per-row heap allocations.
+- `BatchPool` recycles completed `Batch` objects after their atomic reference count reaches zero.
+- `MemTracker` tracks process-wide bytes held by `Arena` and `Buf` allocations to report `fbmdr_stats.peak_memory`.
+- `MappedFile` memory-maps input files for `fbmdr_report_file()`. Once all reporters release batches covering a contiguous prefix of at least 8 MiB, `Pipeline::chunk_done()` calls `MappedFile::release()` to drop finished pages from the resident set.
 
-### C API layer (`src/fbmdr.cpp`)
+### 5. Bounded-Memory Pipeline and Threading (`src/pipeline.h`, `src/pipeline.cpp`, `src/core/threads.h`)
 
-Each exported function runs its body inside `guarded()` (`src/fbmdr.cpp:67`), which turns every C++ exception into a status code and a message for `fbmdr_last_error()`.
-A context (`struct fbmdr_ctx`, `src/fbmdr.cpp:30`) holds the parsed config, a reporter registry, the folder of the config file, its license, a cancel flag and the last error.
-`run_report()` builds one `Pipeline` per report, starts it, feeds it, and calls `finish()`.
-Before that, it checks the context's license (`check_license()`); `fbmdr_stream_open()` does the same.
+- **Producer thread (caller thread)**: Detects format (`resolve_format`), splits NDJSON on newline boundaries or scans JSON array windows, and submits `Chunk` objects to `ThreadPool`.
+- **Backpressure**: `Pipeline` initializes a `Semaphore` with `tokens = clamp(memory_budget / (chunk_bytes * 3), 2, 4 * threads + 4)`. The producer acquires one token before submitting each chunk and only gets it back in `chunk_done()` after every reporter finishes all batches produced from that chunk.
+- **Worker `ThreadPool`**: Size defaults to `runtime.threads` or `ThreadPool::default_threads()`. Workers parse chunks into batches and execute `host->parallel_for()` work submitted by reporters (bound via `thread_local ThreadPool *tl_pool` through `ScopedPool`).
+- **Ordered dispatch**: When `runtime.preserve_order` is `true` (default), `complete_chunk()` buffers out-of-order chunks in `ready_` keyed by `chunk->seq` and delivers them sequentially.
+- **Reporter threads**: Each configured reporter runs its own `std::thread` popping `Batch*` from its `Queue<Batch *>`. A reporter's `write_batch()` is called by one thread at a time. Reporters that retain batches past `write_batch()` use `host->batch_retain()` and `host->batch_release()`.
+- **Shutdown order (`Pipeline::finish`)**:
+  1. Wait for all submitted chunks to be parsed and enqueued (`delivered_.wait()`).
+  2. Close reporter queues and join all reporter threads.
+  3. Call `flush()` and `close()` on each reporter (even on early stop/error, `close()` is called on non-failed reporters so output files remain valid).
+  4. Wait for all retained batches and chunks to finish (`inflight_.wait()`).
+  5. Call `destroy()` on every reporter instance.
 
-### License (`src/license/`)
+### 6. Reporter ABI, Registry, and Host API (`include/fbmdr_reporter.h`, `src/registry.cpp`, `src/host_api.cpp`)
 
-The offline FBM1 license check ([features/licensing.md](features/licensing.md)).
-A context finds and verifies its license once at creation (`ResolveAndVerify`); each report then only compares the clock with the grace end (`CheckCachedLicense`).
-`pubkeys.generated.h` holds the real public keys, generated by fbmcp-l. These files are compiled as C++20.
-A context runs one report at a time; a second concurrent call gets `FBMDR_ERR_INVALID_ARG`.
+- Built-in reporters, dynamic plugins, and host-registered reporters all implement `fbmdr_reporter_vtable` (`FBMDR_REPORTER_ABI_VERSION == 1`).
+- Built-in reporters live in `src/reporters/<name>/` and register via `fbmdr_add_reporter()` in CMake (`cmake/FbmdrReporter.cmake`), which generates `builtin_reporters.inc` at configure time.
+- Dynamic plugins export `fbmdr_plugin_init(const fbmdr_host_api *host, const fbmdr_reporter_vtable *const **out, size_t *count)`. `Registry::load_plugin()` loads shared libraries with `dlopen(..., RTLD_NOW | RTLD_LOCAL)` on POSIX or `LoadLibraryA` on Windows, validates ABI version, `struct_size`, name, and non-null callbacks, and keeps libraries loaded until `fbmdr_ctx_free()`.
+- `fbmdr_host_api` provides logging, per-reporter error reporting, batch reference counting, typed dotted-key option getters, native JSON/NDJSON/CSV batch encoders, buffer deallocation, blocking HTTP requests (when `FBMDR_CURL=ON`), and `parallel_for` over the core thread pool.
 
-### Configuration (`src/config.*`, `src/schema.*`, `src/json/dom.*`, `src/json/path.*`)
+### 7. Language SDKs (`include/fbmdr.hpp`, `bindings/csharp/Fbmdr/`)
 
-`parse_config()` (`src/config.cpp:63`) reads the config with a small DOM parser that allows comments and trailing commas (`src/json/dom.cpp`).
-It replaces `${env:NAME}` and `${env:NAME:-default}` in every string before anything else reads it (`src/config.cpp:12`).
-It produces a `Config` with three parts: `RuntimeConfig`, `InputConfig` (format, records path, `Schema`) and a list of `ReporterSpec`.
-Each `ReporterSpec` keeps the whole reporter object, so reporters read their own options; the core does not know reporter options.
-`parse_schema()` turns `input.fields` into `FieldSpec`s with a compiled path, a type, a default already converted to that type, `required` and a timestamp format.
+- **C++17 SDK (`include/fbmdr.hpp`)**: Header-only wrapper (`fbmdr::Reporter`, `fbmdr::Init`, `fbmdr::Options`, `fbmdr::BatchView`, `fbmdr::ColumnView`) that catches C++ exceptions at the ABI boundary, translates them to `fbmdr_status` + `host->set_error()`, and exports vtables via `fbmdr::vtable_for<T>()` and `FBMDR_EXPORT_REPORTERS(...)`.
+- **C# SDK (`bindings/csharp/Fbmdr/Fbmdr.csproj`)**: Targets `net8.0` with `<IsAotCompatible>true</IsAotCompatible>` and `<AllowUnsafeBlocks>true</AllowUnsafeBlocks>`. Uses `NativeLibrary.SetDllImportResolver` to resolve `libfbmdr` via `FBMDR_LIBRARY`, `runtimes/<rid>/native/`, or default .NET probing. Provides `FbmdrContext` for driving reports and `Reporter` + `ReporterExport` (`[UnmanagedCallersOnly]`) for registering C# reporters at runtime or exporting NativeAOT plugin libraries.
 
-### Pipeline (`src/pipeline.*`)
+### 8. Licensing, Attestation, and Build Hardening (`src/license/`, `cmake/FbmdrHardening.cmake`, `scripts/`)
 
-The pipeline moves input to reporters.
-It owns the thread pool, the batch pool, the in-flight chunk tokens, the reporter instances and the ordering state.
-It has four roles:
-
-1. **Producer** (the caller's thread): decides JSON or NDJSON, finds the records, and cuts the input into chunks.
-2. **Workers** (the thread pool): map the records of one chunk into one or more batches.
-3. **Ordered dispatch**: hands finished chunks to reporters in input order.
-4. **Reporter threads**: one thread per reporter instance calls its `write_batch` for every batch.
-
-[performance/parallel-pipeline.md](performance/parallel-pipeline.md) explains the threads and ordering.
-[performance/bounded-memory.md](performance/bounded-memory.md) explains the chunk tokens.
-
-### JSON scanning and mapping (`src/json/`)
-
-| File | Role |
-|---|---|
-| `stage1.h` | Classifies 64 input bytes at a time into bit masks (quotes, backslashes, structural characters) and computes which bytes are inside strings. |
-| `splitter.*` | `navigate()` walks from the document root to the records array. `ElementScanner` splits that array into one span per record, can stop anywhere and resume (needed for streaming). `skip_value()` jumps over a value. |
-| `mapper.*` | `RecordMapper` maps one record into one batch row in a single pass, using a trie of all field paths. |
-| `path.*` | Parses the JSONPath subset: `$`, `.key`, `['key']`, `[3]`, and `[*]` (records only). |
-| `dom.*` | A full DOM, used only for config files and reporter options. Never on the data path. |
-
-### Batches (`src/batch.*`, `src/core/memory.*`)
-
-A `Batch` is a set of rows in columnar layout: per column one values array and one validity bitmap.
-Each batch owns a bump `Arena` for its arrays and for decoded strings.
-Batches are reference counted and come from a `BatchPool`; when the last reporter releases one, it goes back to the pool and its arena is reset.
-The public view of a batch is `fbmdr_batch` in `include/fbmdr_reporter.h:111`.
-
-### Registry and plugins (`src/registry.*`, `cmake/FbmdrReporter.cmake`)
-
-The registry maps a type name (`"csv"`) to a `fbmdr_reporter_vtable`.
-It is filled from three sources: built-in reporters (a list CMake generates from `src/reporters/*`), plugin libraries (`dlopen`/`LoadLibrary` and the exported `fbmdr_plugin_init`), and reporters the host registers with `fbmdr_register_reporter()`.
-Every vtable is checked for the ABI version, its size and non-NULL functions (`src/registry.cpp:73`).
-A later registration with the same name replaces the earlier one.
-See [features/custom-reporters.md](features/custom-reporters.md).
-
-### Host API (`src/host_api.*`)
-
-`fbmdr_host_api` is a table of functions the core gives every reporter: logging, `set_error`, `batch_retain`/`batch_release`, option getters, the core's JSON/NDJSON/CSV encoders, a blocking HTTP request, and `parallel_for` on the core's thread pool.
-It is why a plugin does not link against the core: it only needs the header and this table.
-`ScopedPool` binds the pipeline's thread pool to the reporter thread, so `parallel_for` inside a reporter uses the same workers (`src/host_api.h`).
-
-### Reporters (`src/reporters/<name>/`)
-
-Each built-in reporter is one folder with a `CMakeLists.txt` that calls `fbmdr_add_reporter()` and a source that ends with `FBMDR_BUILTIN_REPORTER(<name>, Class, caps)`.
-CMake globs the folders, so adding one needs no other edit (`CMakeLists.txt:132`).
-The built-ins are `csv`, `json`, `xlsx`, `sqlite`, `duckdb` (off by default), `http` (needs libcurl) and `null`.
-See [features/file-reporters.md](features/file-reporters.md) and [features/http-reporter.md](features/http-reporter.md).
-
-### Output helpers (`src/encode/`, `src/http_client.*`)
-
-| File | Role |
-|---|---|
-| `encode/encode.*` | Fast JSON, CSV, URL and XML encoders for one value, one row or a range of rows. |
-| `encode/template.*` | `{{field}}` templates for URLs, headers and HTTP bodies. |
-| `encode/file_writer.*` | Large-block file output, with `writev` for many buffers at once. |
-| `encode/zip_writer.*` | A streaming ZIP writer with parallel deflate and CRC-32 combine, used by `xlsx`. |
-| `http_client.*` | `HttpEngine`: libcurl multi interface on one I/O thread, retries, rate limit. Used by `http` and by `host->http_request`. |
-
-### Core utilities (`src/core/`)
-
-| File | Role |
-|---|---|
-| `simd.h` | Byte search kernels for NEON, AVX2, SSE2 and scalar. |
-| `memory.*` | `Buf` (growable buffer), `Arena` (bump allocator), `MemTracker` (peak memory for stats). |
-| `threads.*` | `ThreadPool` with `parallel_for`, `Semaphore`, `Queue`, `WaitGroup`. |
-| `mmap.*` | `MappedFile`: read-only memory map with read-ahead hints and page release. |
-| `numbers.*` | Number and ISO 8601 parsing and formatting without locale or allocation. |
-| `log.*` | Process-wide log callback and level. |
-
-### Bindings, tools, tests
-
-| Path | Role |
-|---|---|
-| `bindings/csharp/Fbmdr/` | C# SDK (.NET 8): `FbmdrContext` wraps the C API; `Reporter`, `BatchView` and `ReporterExport` let C# code be a reporter. `Interop.cs` mirrors the ABI structs. |
-| `tools/fbmdr-cli/` | Command line front end. See [features/cli-and-tools.md](features/cli-and-tools.md). |
-| `tools/gen-data/` | Synthetic JSON/NDJSON generator. |
-| `fuzz/` | libFuzzer targets for `parse_config` and the JSON records input (`-DFBMDR_BUILD_FUZZERS=ON`). |
-| `bench/` | `fbmdr-bench`. See [performance/benchmarks.md](performance/benchmarks.md). |
-| `tests/` | C++ unit tests (`core`, `json`), API tests through the shared library (`api`), the C example (`example_c`), Python end-to-end tests of `fbmdr-cli` and the HTTP reporter (`integration`), and the C# examples (`dotnet_examples`, with `-DFBMDR_TEST_DOTNET=ON`). |
-| `vendor/` | SQLite amalgamation and miniz, pinned (see each `SOURCE.txt`). |
-
-## Build products
-
-`CMakeLists.txt` compiles the core, the vendored code and the enabled reporters once as object files and links them into:
-
-- `libfbmdr` (shared): the library applications load.
-- `libfbmdr_static`: used by the tests, which need the internals.
-- `fbmdr::reporter_sdk`: an interface target with only the headers, for out-of-tree plugins.
-- `fbmdr-cli`, `gen-data`, `fbmdr-bench`.
+- `fbmdr_license` compiles `src/license/license.cpp` and `src/license/ed25519_verify.cpp` as C++20 with `-O3 -fomit-frame-pointer -ffunction-sections -fdata-sections` (and `-fno-semantic-interposition` on Linux).
+- Licenses are verified offline against compiled-in Ed25519 public keys (`src/license/pubkeys.generated.h`) and a build-time UTC clock-skew floor (`FBMDR_BUILD_EPOCH`). Every `fbmdr_report_*` and `fbmdr_stream_open` call performs an O(1) cached license check (`CheckCachedLicense`).
+- `fbmdr_attest(nonce[32], out_mac[64])` computes a runtime integrity attestation digest binding crypto self-tests, unmasked key material, library version, and caller nonce.
+- `cmake/FbmdrHardening.cmake` enables stack protector, stack-clash protection, `_FORTIFY_SOURCE=2`, full RELRO, and non-executable stack on Linux, or `/GS` and Control Flow Guard on MSVC, when `FBMDR_HARDEN=ON`.
+- `scripts/sign-manifest.mjs` and `scripts/verify-manifest.mjs` sign and verify release artifact directories as Ed25519 `FBMINT1` JSON manifests (`integrity.json`) with SHA-512 hashes per file.

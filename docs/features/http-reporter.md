@@ -1,96 +1,65 @@
-# Feature: the HTTP reporter
+# HTTP Reporter (`http`)
 
-The `http` reporter sends rows to any HTTP API.
-Method, URL, headers, query, auth, body shape, batching, compression, concurrency, rate limit, retries and the meaning of success are all configurable, so one reporter fits most APIs.
-It is built when libcurl is found and `FBMDR_CURL` is on (the default).
-Source: `src/reporters/http/http_reporter.cpp` and `src/http_client.cpp`.
-
-## Example: rows to fbmcp-c
-
-fbmcp-c's `/ingest/rows` and `/ingest/summaries` expect `{"request": n, "rows": [...]}`.
-This reporter produces exactly that:
-
-```json
-{
-  "type": "http",
-  "url": "https://fbmcp-c.example:5443/ingest/summaries",
-  "auth": { "type": "bearer", "token": "${env:API_TOKEN:-dev-token}" },
-  "body": { "format": "template", "template": "{\"request\": {{request_index}}, \"rows\": {{rows}}}" },
-  "batch": { "max_rows": 1000 }
-}
-```
-
-With the three-line input from [../data-flow.md](../data-flow.md) and the fields `run_id`, `level` and `line`, the server received this one request (a real run against `tests/http_server.py`):
-
-```
-POST /ingest/rows
-authorization: Bearer dev-token
-content-type: application/json
-
-{"request": 0, "rows": [{"run_id":"r-7","level":"ERROR","line":42},{"run_id":"r-7","level":"WARN","line":43},{"run_id":null,"level":null,"line":44}]}
-```
-
-More examples: `examples/configs/http_bulk.json`, `http_per_row.json`, `http_form.json`.
+Built-in HTTP reporter compiled when `FBMDR_CURL=ON` (default) and `FBMDR_REPORTER_HTTP=ON`. Implementation: [src/reporters/http/http_reporter.cpp](../../src/reporters/http/http_reporter.cpp), [src/http_client.cpp](../../src/http_client.cpp), [src/encode/template.cpp](../../src/encode/template.cpp).
 
 ## Options
 
-| Key | Default | Meaning |
-|---|---|---|
-| `url` | required | URL template. `{{field}}` placeholders are URL-encoded. |
-| `method` | `POST` | Any method; `HEAD` sends no body. |
-| `headers` | none | Object of header templates (inserted as plain text). |
-| `query` | none | Object of query parameters, URL-encoded and appended to the URL. |
-| `auth` | none | `{"type":"bearer","token":".."}`, `{"type":"basic","username":"..","password":".."}`, or `{"type":"api_key","name":"X-API-Key","value":"..","in":"header"\|"query"}`. |
-| `body.mode` | `batch` | `batch` (many rows per request) or `per_row` (one request per row). |
-| `body.format` | `json_array` (`json` in `per_row`) | `json_array`, `ndjson`, `csv`, `template`, `none`; in `per_row` mode also `json` (one object) and `form` (URL-encoded fields, nulls left out). |
-| `body.template` | none | Body text with placeholders (see below). Setting it alone implies `format: template`. |
-| `body.wrap_rows_as` | none | Shortcut: `"items"` sends `{"items": [...]}`. |
-| `body.csv_header` | true | Header line in `csv` bodies. |
-| `batch.max_rows` | 5000 | Rows per request. |
-| `batch.max_bytes` | 16 MiB | Body bytes per request (at least 1024). A request ends at whichever limit comes first. |
-| `compression` | `none` | `gzip` compresses the body and sets `Content-Encoding: gzip`. |
-| `compression_level` | 1 | Gzip level 1-9. |
-| `concurrency` | 4 | Requests in flight. |
-| `rate_limit.requests_per_sec` | unlimited | Token bucket on request starts. |
-| `retry.max` | 3 | Retries after the first attempt. |
-| `retry.backoff_ms` | 200 | First backoff; it doubles each retry. |
-| `retry.max_backoff_ms` | 30000 | Backoff cap. |
-| `retry.on_status` | 408, 429, 500, 502, 503, 504 | Status codes that are retried. Transport errors are retried too. |
-| `success_status` | any 2xx | Status codes that count as success. |
-| `timeout_ms` | 60000 | Per request. |
-| `on_failure` | `fail` | After the last retry: `fail` ends the report with `FBMDR_ERR_HTTP`, `skip` counts the rows as failures and goes on, `dead_letter` also writes the request to `dead_letter_path`. |
-| `dead_letter_path` | required with `dead_letter` | Appends one JSON line per failed request: `{"url","status","rows","body"}` (the body is `"<gzip>"` when compressed). |
-| `verify_tls`, `ca_file`, `proxy`, `http2` | true, none, none, true | Transport settings. |
-| (protocols) | http, https | Fixed. libcurl is limited to HTTP and HTTPS, also after a redirect, so a `url` like `file://` or `gopher://` is refused (`src/http_client.cpp`). |
+### Request Target, Query, Headers, and Authentication
 
-`Content-Type` is set from the body format (`application/json`, `application/x-ndjson`, `text/csv`, `application/x-www-form-urlencoded`) unless a header sets it.
-A retry waits a random 50-100% of the backoff (jitter), and at least as long as the server's `Retry-After` (`src/http_client.cpp:202`).
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `url` | string | (required) | URL template (default escape mode: URL percent-encoding). |
+| `method` | string | `"POST"` | HTTP method (`POST`, `PUT`, `PATCH`, etc.). |
+| `query` | object | `{}` | Map of query parameter name -> template value (URL-encoded and appended to `url`). |
+| `headers` | object | `{}` | Map of header name -> template value (default escape mode: raw). |
+| `auth` | object | none | Supports `{"type":"bearer","token":"..."}`, `{"type":"basic","username":"...","password":"..."}`, `{"type":"api_key","name":"X-API-Key","value":"...","in":"header\|query"}`, or `{"type":"none"}`. |
 
-## Templates (`src/encode/template.h`)
+### Body Formatting and Templates
 
-| Placeholder | Value |
-|---|---|
-| `{{field}}` | The row's value of a schema field. In the URL it is URL-encoded, in a header plain text, in a body a JSON literal. |
-| `{{field\|json}}`, `{{field\|url}}`, `{{field\|raw}}` | Force one encoding. |
-| `{{rows}}` | The request's rows as a JSON array. |
-| `{{row_count}}` | Rows in the request. |
-| `{{batch_index}}` | Index of the batch the rows came from. |
-| `{{request_index}}` | Running request counter of this reporter, from 0. |
-| `{{now}}` | Current UTC time, ISO 8601. |
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `body.mode` | string | `"batch"` | `"batch"` (multiple rows per request) or `"per_row"` (one request per row). |
+| `body.format` | string | auto | `"json_array"` (default in `batch`), `"ndjson"`, `"csv"`, `"json"` (default in `per_row`), `"form"` (`per_row` only), `"template"`, or `"none"`. |
+| `body.template` | string | `""` | Body template when `body.format` is `"template"` (default escape mode: JSON). |
+| `body.wrap_rows_as` | string | `""` | Shorthand for `body.format: "template"` with `body.template: {"<name>":{{rows}}}`. |
+| `body.csv_header` | boolean | `true` | Include a CSV header line in each `csv` request body. |
 
-An unknown placeholder is a config error.
-In `batch` mode the body template may not use row fields; use `{{rows}}` or `per_row` mode.
+Supported template placeholders (`src/encode/template.h`):
 
-## Requests per URL
+- `{{field}}`, `{{field|json}}`, `{{field|url}}`, `{{field|raw}}` — value of a schema field for the current row
+- `{{rows}}` — encoded rows array/payload in batch mode
+- `{{row_count}}` — number of rows in the request
+- `{{batch_index}}` — 0-based batch sequence number
+- `{{request_index}}` — monotonic request counter
+- `{{now}}` — current UTC timestamp in ISO 8601 format
 
-When the URL or a header uses a row field, rows are grouped by their rendered URL and headers, keeping first-seen order, so each request goes to exactly one URL.
-Example: `"url": "https://api.example.com/v1/{{tenant}}/events"` sends one request per tenant per batch.
-When nothing depends on the row, rows from consecutive batches are coalesced into full requests (`max_rows`/`max_bytes`), and the last partial request is sent at `flush`.
+If `Content-Type` is not set explicitly in `headers` and `body.format != "none"`, it defaults to `application/json` (`json_array`, `json`, `template`), `application/x-ndjson` (`ndjson`), `text/csv` (`csv`), or `application/x-www-form-urlencoded` (`form`).
 
-## Stats
+### Batching, Compression, Concurrency, and Reliability
 
-`requests` counts finished requests (after retries).
-`rows_written` counts rows of successful requests, `failures` rows of failed ones, and `bytes_written` the body bytes sent (after compression).
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `batch.max_rows` | integer | `5000` | Maximum rows per HTTP request (minimum `1`). |
+| `batch.max_bytes` | integer | `16777216` (16 MiB) | Maximum uncompressed body bytes per request (minimum `1024`). |
+| `compression` | string | `"none"` | `"none"` or `"gzip"` (adds `Content-Encoding: gzip`). Buffers >= 256 KiB compress in parallel slices via `host->parallel_for()` with combined CRC32. |
+| `compression_level` | integer | `1` | Deflate level `1..9`. |
+| `concurrency` | integer | `4` | Maximum concurrent in-flight requests on `libcurl`'s multi handle. |
+| `rate_limit.requests_per_sec` | number | `0` | Token-bucket rate limit (`0` = unlimited). |
+| `retry.max` | integer | `3` | Maximum retry attempts per request. |
+| `retry.backoff_ms` | integer | `200` | Initial exponential backoff in milliseconds. |
+| `retry.max_backoff_ms` | integer | `30000` | Maximum backoff cap in milliseconds. Respects HTTP `Retry-After` headers. |
+| `retry.on_status` | integer[] | `[408, 429, 500, 502, 503, 504]` | HTTP status codes eligible for retry. Transport errors are also retried. |
+| `success_status` | integer[] | `[]` | Explicit list of HTTP status codes treated as success; empty accepts any `2xx`. |
+| `timeout_ms` | integer | `60000` | Per-request timeout in milliseconds (`HttpReporter` default `60000`). |
+| `on_failure` | string | `"fail"` | `"fail"` (abort report with `FBMDR_ERR_HTTP`), `"skip"` (count failure and continue), or `"dead_letter"` (append failed requests as NDJSON to `dead_letter_path`). |
+| `dead_letter_path` | string | (required if `dead_letter`) | Append-only NDJSON file path for failed requests. |
+| `http2` | boolean | `true` | Enable HTTP/2 multiplexing on reused connections. |
+| `verify_tls` | boolean | `true` | Verify TLS certificates. |
+| `ca_file` | string | `""` | Custom CA certificate bundle path. |
+| `proxy` | string | `""` | Proxy URL passed to `libcurl`. |
 
-The host API also offers a single blocking request to any reporter: `host->http_request` (see [custom-reporters.md](custom-reporters.md)).
-How the reporter stays fast is on [../performance/output-encoding.md](../performance/output-encoding.md).
+## Row Grouping and Coalescing
+
+- When `url` or `headers` templates reference row fields in `batch` mode, rows within a batch are grouped by their rendered URL + headers key (preserving first-seen order) and split into `max_rows` / `max_bytes` chunks.
+- When `url` and `headers` do not depend on row fields, small batches are coalesced across `write()` calls up to `batch.max_rows` or `batch.max_bytes` before submission, and flushed on `flush()` / `close()`.
+- Reports `rows_written`, `bytes_written`, `requests`, and `failures`.
