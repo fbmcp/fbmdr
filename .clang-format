@@ -1,0 +1,20 @@
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
+---
+BasedOnStyle: Google
+Language: Cpp
+Standard: c++20
+DerivePointerAlignment: false
+PointerAlignment: Left
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: '^<[a-z_/]+\.h>$'
+    Priority: 2
+  - Regex: '^<[a-z_]+>$'
+    Priority: 3
+  - Regex: '^<'
+    Priority: 4
+  - Regex: '^"'
+    Priority: 5
+...

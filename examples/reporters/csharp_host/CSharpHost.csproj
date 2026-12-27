@@ -16,13 +16,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- Where libfbmdr.{dylib,so} / fbmdr.dll was built. -->
+    <!-- Where libfbmdr.{dylib,so} was built. -->
     <FbmdrLibDir Condition="'$(FbmdrLibDir)' == ''">$(MSBuildThisFileDirectory)../../../build</FbmdrLibDir>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../../bindings/csharp/Fbmdr/Fbmdr.csproj" />
-    <None Include="$(FbmdrLibDir)/libfbmdr*.dylib;$(FbmdrLibDir)/libfbmdr.so*;$(FbmdrLibDir)/fbmdr*.dll"
+    <None Include="$(FbmdrLibDir)/libfbmdr*.dylib;$(FbmdrLibDir)/libfbmdr.so*"
           CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -13,7 +13,7 @@ When `fbmdr_ctx_create_from_config*` runs (or `fbmdr_ctx_set_license(ctx, NULL, 
 5. `fbmdr.lic` in the current working directory
 6. `fbmdr.lic` next to the `libfbmdr` shared library
 7. `fbmdr.lic` next to the host executable (macOS)
-8. `%ProgramData%\fbm\fbmdr.lic` (Windows) or `/etc/fbm/fbmdr.lic` (POSIX)
+8. `/etc/fbm/fbmdr.lic`
 
 ## Offline Verification Rules
 

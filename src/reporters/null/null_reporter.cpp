@@ -8,14 +8,14 @@
 namespace fbmdr {
 
 class NullReporter : public Reporter {
-public:
-    void write(const BatchView &b) override { rows_ += b.rows(); }
-    void close(fbmdr_reporter_stats &st) override { st.rows_written = rows_; }
+ public:
+  void write(const BatchView& b) override { rows_ += b.rows(); }
+  void close(fbmdr_reporter_stats& st) override { st.rows_written = rows_; }
 
-private:
-    uint64_t rows_ = 0;
+ private:
+  uint64_t rows_ = 0;
 };
 
-} // namespace fbmdr
+}  // namespace fbmdr
 
 FBMDR_BUILTIN_REPORTER(null, fbmdr::NullReporter, 0)

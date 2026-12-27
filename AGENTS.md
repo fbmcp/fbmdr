@@ -37,6 +37,11 @@ Mandatory instructions for coding and documentation agents working in `fbmdr`.
 - `cmake/` — `FbmdrHardening.cmake`, `FbmdrReporter.cmake`, `fbmdrConfig.cmake.in`.
 - `scripts/` — `sign-manifest.mjs` and `verify-manifest.mjs` for `FBMINT1` integrity manifests.
 
+## Format and Lint
+
+- Run `scripts/lint.sh --fix` after every change; `scripts/lint.sh` must pass. The release pipeline runs it as the `lint` job, and `.githooks/pre-commit` runs it before a commit in clones where `git config core.hooksPath .githooks` is set.
+- `scripts/lint.sh` uses fixed tool versions. It skips vendored and generated files.
+
 ## Build and Test Commands
 
 Standard Release build and test run:
@@ -53,7 +58,7 @@ Key CMake options from `CMakeLists.txt` and `cmake/`:
 - `FBMDR_NATIVE` (default `ON`) — `-march=native` / `-mcpu=native`
 - `FBMDR_CURL` (default `ON`) — build `libcurl` HTTP reporter and host `http_request` helper
 - `FBMDR_DUCKDB` (default `OFF`) — build DuckDB reporter (`FBMDR_DUCKDB_DIR` for local `duckdb.h`/`libduckdb`, otherwise downloads v1.4.2)
-- `FBMDR_HARDEN` (default `ON`) — stack protector, stack-clash protection, `FORTIFY_SOURCE=2`, full RELRO/noexecstack on Linux, `/GS` and CFG on MSVC (disabled under sanitizers/fuzzers)
+- `FBMDR_HARDEN` (default `ON`) — stack protector, stack-clash protection, `FORTIFY_SOURCE=2`, full RELRO/noexecstack on Linux (disabled under sanitizers/fuzzers)
 - `FBMDR_SANITIZE` (default `OFF`) — ASan + UBSan
 - `FBMDR_TSAN` (default `OFF`) — ThreadSanitizer
 - `FBMDR_BUILD_TESTS` (default `ON`), `FBMDR_BUILD_BENCH` (default `ON`), `FBMDR_BUILD_TOOLS` (default `ON`), `FBMDR_BUILD_FUZZERS` (default `OFF`)

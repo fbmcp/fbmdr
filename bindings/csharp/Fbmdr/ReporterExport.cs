@@ -13,7 +13,7 @@ namespace Fbmdr;
 /// Runtime registration (host app):
 ///   ctx.RegisterReporter(ReporterExport.CreateVtable&lt;MyReporter&gt;("my_reporter"));
 ///
-/// NativeAOT plugin (a native .dylib/.so/.dll loaded by any fbmdr host):
+/// NativeAOT plugin (a native .dylib/.so loaded by any fbmdr host):
 ///   [UnmanagedCallersOnly(EntryPoint = "fbmdr_plugin_init")]
 ///   public static unsafe Status Init(nint host, nint* list, nuint* count) =>
 ///       ReporterExport.PluginInit(host, list, count, ReporterExport.CreateVtable&lt;MyReporter&gt;("my_reporter"));

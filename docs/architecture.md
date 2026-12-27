@@ -41,7 +41,7 @@ Input (MappedFile / memory buffer / fbmdr_stream)
 
 - `fbmdr_ctx` owns the parsed `Config`, a `Registry` of reporters, the config file's `base_dir` (for resolving relative plugin paths), the verified `VerifiedLicense`, an atomic cancellation flag, an error string mutex, and a `run_mu` mutex enforcing at most one active report per context. Different contexts are independent.
 - `parse_config()` parses the configuration JSON into an internal DOM (`src/json/dom.cpp`), expands `${env:NAME}` and `${env:NAME:-default}` recursively across all strings, validates `runtime`, `input`, and `reporters`, and compiles `input.records` (`RecordsPath`) and `input.fields` (`Schema`).
-- On context creation, if the `FBMDR_PLUGIN_PATH` environment variable is set (`:`-separated on POSIX, `;`-separated on Windows), every `.so`/`.dylib`/`.dll` in those directories is loaded into the context's `Registry`.
+- On context creation, if the `FBMDR_PLUGIN_PATH` environment variable is set (`:`-separated), every `.so`/`.dylib` in those directories is loaded into the context's `Registry`.
 
 ### 2. SIMD Byte Scanning and Stage-1 JSON Splitting (`src/core/simd.h`, `src/json/stage1.h`, `src/json/splitter.cpp`)
 
@@ -85,7 +85,7 @@ Input (MappedFile / memory buffer / fbmdr_stream)
 
 - Built-in reporters, dynamic plugins, and host-registered reporters all implement `fbmdr_reporter_vtable` (`FBMDR_REPORTER_ABI_VERSION == 1`).
 - Built-in reporters live in `src/reporters/<name>/` and register via `fbmdr_add_reporter()` in CMake (`cmake/FbmdrReporter.cmake`), which generates `builtin_reporters.inc` at configure time.
-- Dynamic plugins export `fbmdr_plugin_init(const fbmdr_host_api *host, const fbmdr_reporter_vtable *const **out, size_t *count)`. `Registry::load_plugin()` loads shared libraries with `dlopen(..., RTLD_NOW | RTLD_LOCAL)` on POSIX or `LoadLibraryA` on Windows, validates ABI version, `struct_size`, name, and non-null callbacks, and keeps libraries loaded until `fbmdr_ctx_free()`.
+- Dynamic plugins export `fbmdr_plugin_init(const fbmdr_host_api *host, const fbmdr_reporter_vtable *const **out, size_t *count)`. `Registry::load_plugin()` loads shared libraries with `dlopen(..., RTLD_NOW | RTLD_LOCAL)`, validates ABI version, `struct_size`, name, and non-null callbacks, and keeps libraries loaded until `fbmdr_ctx_free()`.
 - `fbmdr_host_api` provides logging, per-reporter error reporting, batch reference counting, typed dotted-key option getters, native JSON/NDJSON/CSV batch encoders, buffer deallocation, blocking HTTP requests (when `FBMDR_CURL=ON`), and `parallel_for` over the core thread pool.
 
 ### 7. Language SDKs (`include/fbmdr.hpp`, `bindings/csharp/Fbmdr/`)
@@ -98,5 +98,5 @@ Input (MappedFile / memory buffer / fbmdr_stream)
 - `fbmdr_license` compiles `src/license/license.cpp` and `src/license/ed25519_verify.cpp` as C++20 with `-O3 -fomit-frame-pointer -ffunction-sections -fdata-sections` (and `-fno-semantic-interposition` on Linux).
 - Licenses are verified offline against compiled-in Ed25519 public keys (`src/license/pubkeys.generated.h`) and a build-time UTC clock-skew floor (`FBMDR_BUILD_EPOCH`). Every `fbmdr_report_*` and `fbmdr_stream_open` call performs an O(1) cached license check (`CheckCachedLicense`).
 - `fbmdr_attest(nonce[32], out_mac[64])` computes a runtime integrity attestation digest binding crypto self-tests, unmasked key material, library version, and caller nonce.
-- `cmake/FbmdrHardening.cmake` enables stack protector, stack-clash protection, `_FORTIFY_SOURCE=2`, full RELRO, and non-executable stack on Linux, or `/GS` and Control Flow Guard on MSVC, when `FBMDR_HARDEN=ON`.
+- `cmake/FbmdrHardening.cmake` enables stack protector, stack-clash protection, `_FORTIFY_SOURCE=2`, full RELRO, and non-executable stack on Linux when `FBMDR_HARDEN=ON`.
 - `scripts/sign-manifest.mjs` and `scripts/verify-manifest.mjs` sign and verify release artifact directories as Ed25519 `FBMINT1` JSON manifests (`integrity.json`) with SHA-512 hashes per file.

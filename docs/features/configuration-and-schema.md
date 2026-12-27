@@ -22,7 +22,7 @@ All fields are optional:
 | `preserve_order` | boolean | `true` | Reorders completed chunks by input sequence before dispatching to reporters. |
 | `on_row_error` | string | `"skip"` | One of `"skip"`, `"null"`, or `"fail"`. |
 | `max_error_logs` | number | `10` | Maximum per-row warning messages logged when skipping malformed/invalid rows. |
-| `plugin_dirs` | string[] | `[]` | Directories scanned for `.so`/`.dylib`/`.dll` reporter plugins at pipeline start (resolved relative to config file directory). |
+| `plugin_dirs` | string[] | `[]` | Directories scanned for `.so`/`.dylib` reporter plugins at pipeline start (resolved relative to config file directory). |
 
 ## `input` Object
 

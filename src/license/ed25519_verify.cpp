@@ -411,8 +411,8 @@ bool UnpackPoint(Gf r[4], const uint8_t p[32], bool negate_x) {
   for (int i = 0; i < 32; ++i) any_nonzero |= x_packed[i];
   if (any_nonzero == 0 && sign == 1) return false;
 
-  const bool flip = negate_x ? (Par25519(r[0]) == sign)
-                             : (Par25519(r[0]) != sign);
+  const bool flip =
+      negate_x ? (Par25519(r[0]) == sign) : (Par25519(r[0]) != sign);
   if (flip) Z(r[0], kGf0, r[0]);
   M(r[3], r[0], r[1]);
   return true;
@@ -459,7 +459,8 @@ void Reduce64ModL(uint8_t r[32], const uint8_t h[64]) {
   if (!IsCanonicalScalar(r)) {
     int borrow = 0;
     for (int i = 0; i < 32; ++i) {
-      const int diff = static_cast<int>(r[i]) - static_cast<int>(kL[i]) - borrow;
+      const int diff =
+          static_cast<int>(r[i]) - static_cast<int>(kL[i]) - borrow;
       borrow = diff < 0 ? 1 : 0;
       r[i] = static_cast<uint8_t>(diff + borrow * 256);
     }

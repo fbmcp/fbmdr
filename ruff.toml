@@ -1,0 +1,7 @@
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+
+line-length = 100
+# The scripts also run on other machines, which may have Python 3.9.
+target-version = "py39"
+lint.select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

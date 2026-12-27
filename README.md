@@ -15,7 +15,7 @@ For the full documentation map, see [index.md](./index.md).
 ## Prerequisites
 
 - CMake >= 3.20
-- C11 and C++17/C++20 compiler (Clang, GCC, or MSVC; `src/license/` compiles as C++20)
+- C11 and C++17/C++20 compiler (Clang or GCC; `src/license/` compiles as C++20)
 - `libcurl` development headers when `FBMDR_CURL=ON` (default)
 - Optional: Python 3 for integration tests, .NET 8 SDK for `bindings/csharp/Fbmdr` and C# examples, `libduckdb` (auto-downloaded or local) when `FBMDR_DUCKDB=ON`
 - A valid `fbmdr` FBM1 license (`FBMDR_LICENSE`, `FBMDR_LICENSE_FILE`, or `fbmdr.lic`) to run reports and report-executing tests
@@ -51,6 +51,14 @@ Common CMake options:
 ./build/fbmdr-cli --config examples/configs/csv.json --input sample.ndjson
 cat sample.ndjson | ./build/fbmdr-cli --config examples/configs/csv.json --stdin
 ./build/fbmdr-cli --config examples/configs/csv.json --list-reporters
+```
+
+## Format and Lint
+
+```bash
+scripts/lint.sh                        # check every source file (needs uv)
+scripts/lint.sh --fix                  # fix what the tools can fix
+git config core.hooksPath .githooks    # once per clone: run the check before every commit
 ```
 
 ## Documentation

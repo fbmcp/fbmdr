@@ -1,0 +1,5 @@
+#!/bin/sh
+# Copyright (c) 2026 Ioannis Brant-Ioannidis
+# SPDX-License-Identifier: MIT
+# Checks every source file before a commit. Turn it on once per clone: git config core.hooksPath .githooks
+exec scripts/lint.sh

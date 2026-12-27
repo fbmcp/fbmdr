@@ -7,8 +7,8 @@
 #   2. ci       ci.yml builds and tests everything, and uploads the packages as dist-* artifacts;
 #   3. publish  writes fbmdr-X.Y.Z-SHA256SUMS.txt and creates the GitHub release with every package.
 #
-# Package names: <component>-X.Y.Z-<platform>.tar.gz (.zip for windows-x64), where <platform> is one of
-# linux-x64, linux-arm64, macos-arm64, macos-x64, windows-x64. Files that are not per platform are
+# Package names: <component>-X.Y.Z-<platform>.tar.gz, where <platform> is one of
+# linux-x64, linux-arm64, macos-arm64, macos-x64. Files that are not per platform are
 # <component>-X.Y.Z-<name>.<ext>.
 name: release
 

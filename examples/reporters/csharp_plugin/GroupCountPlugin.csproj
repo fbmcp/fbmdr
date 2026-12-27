@@ -7,7 +7,7 @@
     A fbmdr reporter plugin written in C#, compiled ahead-of-time to a native
     shared library (NativeAOT). The result is loaded like any C/C++ plugin:
 
-      dotnet publish -c Release -r osx-arm64      (or linux-x64, win-x64, ...)
+      dotnet publish -c Release -r osx-arm64      (or linux-x64, linux-arm64)
       -> bin/Release/net10.0/osx-arm64/publish/GroupCountPlugin.dylib
 
     Config: { "type": "cs_group_count", "plugin": "path/to/GroupCountPlugin.dylib",

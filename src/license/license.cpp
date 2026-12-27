@@ -17,10 +17,9 @@
 
 #include "license/ed25519_verify.h"
 
-#if defined(_WIN32)
-#include <windows.h>  // NOMINMAX is set for the whole build (CMakeLists.txt).
-#elif defined(__APPLE__)
+#if defined(__APPLE__)
 #include <dlfcn.h>
+
 #include <mach-o/dyld.h>
 #else
 #include <dlfcn.h>
@@ -50,8 +49,8 @@ struct ObfStr {
       k ^= (k << 13);
       k ^= (k >> 7);
       k ^= (k << 17);
-      const uint8_t mask = static_cast<uint8_t>(
-          (k >> ((idx & 7U) * 8U)) ^ (idx * 0x5dU) ^ 0xa7U);
+      const uint8_t mask = static_cast<uint8_t>((k >> ((idx & 7U) * 8U)) ^
+                                                (idx * 0x5dU) ^ 0xa7U);
       enc[idx] = static_cast<uint8_t>(static_cast<uint8_t>(s[idx]) ^ mask);
     }
   }
@@ -73,11 +72,10 @@ struct ObfStr {
   }
 };
 
-#define FBMDR_OBF(salt, lit)                                                \
-  ([]() -> std::string {                                                    \
-    static constexpr ObfStr<sizeof(lit), (kObfSeed ^ uint64_t{salt})> v(    \
-        lit);                                                               \
-    return v.Decode();                                                      \
+#define FBMDR_OBF(salt, lit)                                                  \
+  ([]() -> std::string {                                                      \
+    static constexpr ObfStr<sizeof(lit), (kObfSeed ^ uint64_t{salt})> v(lit); \
+    return v.Decode();                                                        \
   }())
 
 template <size_t N, uint64_t Salt>
@@ -157,10 +155,9 @@ bool Base64UrlDecode(std::string_view in, std::vector<uint8_t>& out) {
     const int d2 = DecodeB64UrlChar(static_cast<unsigned char>(in[i + 2]));
     const int d3 = DecodeB64UrlChar(static_cast<unsigned char>(in[i + 3]));
     if (d0 < 0 || d1 < 0 || d2 < 0 || d3 < 0) return false;
-    const uint32_t v = (static_cast<uint32_t>(d0) << 18) |
-                       (static_cast<uint32_t>(d1) << 12) |
-                       (static_cast<uint32_t>(d2) << 6) |
-                       static_cast<uint32_t>(d3);
+    const uint32_t v =
+        (static_cast<uint32_t>(d0) << 18) | (static_cast<uint32_t>(d1) << 12) |
+        (static_cast<uint32_t>(d2) << 6) | static_cast<uint32_t>(d3);
     out.push_back(static_cast<uint8_t>((v >> 16) & 0xff));
     out.push_back(static_cast<uint8_t>((v >> 8) & 0xff));
     out.push_back(static_cast<uint8_t>(v & 0xff));
@@ -544,9 +541,8 @@ VerifiedLicense MakeResult(LicenseState state, const ParsedPayload* p = nullptr,
 
 std::optional<std::string> ReadFileText(std::string_view utf8_path) {
   if (utf8_path.empty()) return std::nullopt;
-  std::filesystem::path p(
-      std::u8string(reinterpret_cast<const char8_t*>(utf8_path.data()),
-                    utf8_path.size()));
+  std::filesystem::path p(std::u8string(
+      reinterpret_cast<const char8_t*>(utf8_path.data()), utf8_path.size()));
   std::error_code ec;
   if (!std::filesystem::is_regular_file(p, ec)) return std::nullopt;
   std::ifstream f(p, std::ios::binary);
@@ -566,24 +562,6 @@ std::vector<std::filesystem::path> DefaultCandidatePaths() {
   const std::string lic_name = FBMDR_OBF(0x5101ULL, "fbmdr.lic");
   paths.emplace_back(lic_name);
 
-#if defined(_WIN32)
-  HMODULE mod = nullptr;
-  if (GetModuleHandleExW(
-          GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-              GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-          reinterpret_cast<LPCWSTR>(&DefaultCandidatePaths), &mod)) {
-    wchar_t buf[MAX_PATH];
-    DWORD len = GetModuleFileNameW(mod, buf, MAX_PATH);
-    if (len > 0 && len < MAX_PATH) {
-      paths.push_back(std::filesystem::path(buf).parent_path() / lic_name);
-    }
-  }
-  const std::string pd_env = FBMDR_OBF(0x5102ULL, "ProgramData");
-  if (const char* pd = std::getenv(pd_env.c_str()); pd != nullptr && *pd != '\0') {
-    const std::string vendor_dir = FBMDR_OBF(0x5103ULL, "fbm");
-    paths.push_back(std::filesystem::path(pd) / vendor_dir / lic_name);
-  }
-#else
   Dl_info dl{};
   if (dladdr(reinterpret_cast<const void*>(&DefaultCandidatePaths), &dl) != 0 &&
       dl.dli_fname != nullptr) {
@@ -598,7 +576,6 @@ std::vector<std::filesystem::path> DefaultCandidatePaths() {
   }
 #endif
   paths.emplace_back(FBMDR_OBF(0x5104ULL, "/etc/fbm/fbmdr.lic"));
-#endif
   return paths;
 }
 
@@ -622,7 +599,8 @@ std::vector<PublicKeyEntry> DefaultPublicKeys() {
 }
 
 std::vector<std::string_view> RevokedJtis() {
-  return std::vector<std::string_view>(kRevokedJtis.begin(), kRevokedJtis.end());
+  return std::vector<std::string_view>(kRevokedJtis.begin(),
+                                       kRevokedJtis.end());
 }
 
 int64_t BuildEpochUnix() {
@@ -659,7 +637,8 @@ VerifiedLicense VerifyToken(std::string_view token,
   }
 
   const std::string_view prefix = trimmed.substr(0, dot1);
-  const std::string_view payload_b64 = trimmed.substr(dot1 + 1, dot2 - dot1 - 1);
+  const std::string_view payload_b64 =
+      trimmed.substr(dot1 + 1, dot2 - dot1 - 1);
   const std::string_view sig_b64 = trimmed.substr(dot2 + 1);
   if (prefix != FBMDR_OBF(0x5105ULL, "FBM1")) {
     return MakeResult(LicenseState::kInvalidFormat);
@@ -810,9 +789,8 @@ VerifiedLicense ResolveAndVerify(std::string_view explicit_text,
 
 VerifiedLicense VerifyWithDefaults(std::string_view token) {
   const std::string prod_name = FBMDR_OBF(0x5108ULL, "fbmdr");
-  return VerifyToken(token, prod_name, FBMDR_VERSION_MAJOR,
-                     DefaultPublicKeys(), CurrentUnixSeconds(),
-                     BuildEpochUnix(), RevokedJtis());
+  return VerifyToken(token, prod_name, FBMDR_VERSION_MAJOR, DefaultPublicKeys(),
+                     CurrentUnixSeconds(), BuildEpochUnix(), RevokedJtis());
 }
 
 fbmdr_status CheckCachedLicense(const VerifiedLicense& cached) {
@@ -839,9 +817,10 @@ const char* StateMessage(LicenseState state) {
       return s.c_str();
     }
     case LicenseState::kMissing: {
-      static const std::string s = FBMDR_OBF(
-          0x6204ULL,
-          "no fbmdr license: set FBMDR_LICENSE or FBMDR_LICENSE_FILE, or put fbmdr.lic next to the program");
+      static const std::string s =
+          FBMDR_OBF(0x6204ULL,
+                    "no fbmdr license: set FBMDR_LICENSE or "
+                    "FBMDR_LICENSE_FILE, or put fbmdr.lic next to the program");
       return s.c_str();
     }
     case LicenseState::kInvalidFormat: {
@@ -850,8 +829,8 @@ const char* StateMessage(LicenseState state) {
       return s.c_str();
     }
     case LicenseState::kUnknownKey: {
-      static const std::string s =
-          FBMDR_OBF(0x6206ULL, "the fbmdr license is signed with an unknown key");
+      static const std::string s = FBMDR_OBF(
+          0x6206ULL, "the fbmdr license is signed with an unknown key");
       return s.c_str();
     }
     case LicenseState::kInvalidSignature: {
@@ -875,8 +854,9 @@ const char* StateMessage(LicenseState state) {
       return s.c_str();
     }
     case LicenseState::kClockSkew: {
-      static const std::string s = FBMDR_OBF(
-          0x620bULL, "the system clock is set before the license or build date");
+      static const std::string s =
+          FBMDR_OBF(0x620bULL,
+                    "the system clock is set before the license or build date");
       return s.c_str();
     }
     case LicenseState::kNotYetValid: {
@@ -890,7 +870,8 @@ const char* StateMessage(LicenseState state) {
       return s.c_str();
     }
   }
-  static const std::string s_unk = FBMDR_OBF(0x620eULL, "unknown license state");
+  static const std::string s_unk =
+      FBMDR_OBF(0x620eULL, "unknown license state");
   return s_unk.c_str();
 }
 

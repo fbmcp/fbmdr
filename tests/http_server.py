@@ -16,13 +16,14 @@ Special paths:
 usage: http_server.py PORT_FILE LOG_FILE
   Binds to 127.0.0.1 on a free port and writes the port number to PORT_FILE.
 """
+
 import gzip
 import hashlib
 import json
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit, parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 LOCK = threading.Lock()
 SEEN = set()

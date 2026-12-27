@@ -8,6 +8,7 @@ Checks XLSX structure (zip CRCs, well-formed XML, sheet rollover), CSV via
 stdin streaming, and the HTTP reporter against tests/http_server.py:
 batching, row-grouped URLs, gzip, auth, retries, failure policies.
 """
+
 import argparse
 import csv
 import json
@@ -31,7 +32,9 @@ def run_cli(args, cfg, stdin=None, expect_ok=True):
     path = os.path.join(A.tmp, "it_cfg.json")
     with open(path, "w") as f:
         json.dump(cfg, f)
-    p = subprocess.run([A.cli, "-c", path, "--json-stats", "-q"] + args, input=stdin, capture_output=True)
+    p = subprocess.run(
+        [A.cli, "-c", path, "--json-stats", "-q"] + args, input=stdin, capture_output=True
+    )
     if expect_ok and p.returncode != 0:
         print(p.stderr.decode())
     check((p.returncode == 0) == expect_ok, f"cli exit code {p.returncode} for {args}")
@@ -55,8 +58,10 @@ FIELDS = [
 def test_xlsx(data):
     print("xlsx")
     out = os.path.join(A.tmp, "it.xlsx")
-    cfg = {"input": {"records": "$.data.items[*]", "fields": FIELDS},
-           "reporters": [{"type": "xlsx", "path": out, "max_rows_per_sheet": 4000}]}
+    cfg = {
+        "input": {"records": "$.data.items[*]", "fields": FIELDS},
+        "reporters": [{"type": "xlsx", "path": out, "max_rows_per_sheet": 4000}],
+    }
     st, _ = run_cli(["-i", data], cfg)
     check(st and st["rows_out"] == 10000, "xlsx rows")
     z = zipfile.ZipFile(out)
@@ -73,13 +78,19 @@ def test_xlsx(data):
     for n in ["[Content_Types].xml", "xl/workbook.xml", "xl/styles.xml", "_rels/.rels"]:
         ET.fromstring(z.read(n))
     wb = ET.fromstring(z.read("xl/workbook.xml"))
-    check(len(list(wb.iter("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}sheet"))) == 3, "workbook lists sheets")
+    check(
+        len(list(wb.iter("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}sheet"))) == 3,
+        "workbook lists sheets",
+    )
 
 
 def test_stdin_csv(data_nd):
     print("stdin csv")
     out = os.path.join(A.tmp, "it_stdin.csv")
-    cfg = {"input": {"fields": FIELDS}, "reporters": [{"type": "csv", "path": out, "delimiter": ";"}]}
+    cfg = {
+        "input": {"fields": FIELDS},
+        "reporters": [{"type": "csv", "path": out, "delimiter": ";"}],
+    }
     with open(data_nd, "rb") as f:
         st, _ = run_cli(["--stdin"], cfg, stdin=f.read())
     check(st and st["rows_out"] == 10000, "stdin rows")
@@ -106,7 +117,7 @@ def start_server():
 def read_log(log):
     if not os.path.exists(log):
         return []
-    return [json.loads(l) for l in open(log)]
+    return [json.loads(line) for line in open(log)]
 
 
 def test_http(data_nd):
@@ -116,32 +127,56 @@ def test_http(data_nd):
         base = f"http://127.0.0.1:{port}"
         os.environ["FBMDR_IT_TOKEN"] = "tok123"
         # 1) batching + grouping + gzip + auth + retries through /flaky
-        cfg = {"input": {"fields": FIELDS},
-               "reporters": [{"type": "http", "url": base + "/flaky/{{active}}", "concurrency": 4,
-                              "auth": {"type": "bearer", "token": "${env:FBMDR_IT_TOKEN}"},
-                              "headers": {"X-Source": "fbmdr-it"}, "query": {"v": "1"},
-                              "body": {"format": "ndjson"}, "batch": {"max_rows": 500},
-                              "compression": "gzip", "retry": {"max": 2, "backoff_ms": 5}}]}
+        cfg = {
+            "input": {"fields": FIELDS},
+            "reporters": [
+                {
+                    "type": "http",
+                    "url": base + "/flaky/{{active}}",
+                    "concurrency": 4,
+                    "auth": {"type": "bearer", "token": "${env:FBMDR_IT_TOKEN}"},
+                    "headers": {"X-Source": "fbmdr-it"},
+                    "query": {"v": "1"},
+                    "body": {"format": "ndjson"},
+                    "batch": {"max_rows": 500},
+                    "compression": "gzip",
+                    "retry": {"max": 2, "backoff_ms": 5},
+                }
+            ],
+        }
         st, _ = run_cli(["-i", data_nd], cfg)
         check(st and st["reporters"][0]["rows_written"] == 10000, f"http rows {st}")
         entries = [e for e in read_log(log) if e["status"] == 200]
         rows = sum(e["body"].count("\n") for e in entries)
         check(rows == 10000, f"http delivered rows {rows}")
         check(all(len(e["body"].splitlines()) <= 500 for e in entries), "max_rows respected")
-        check(all(e["headers"].get("authorization") == "Bearer tok123" for e in entries), "bearer auth")
+        check(
+            all(e["headers"].get("authorization") == "Bearer tok123" for e in entries),
+            "bearer auth",
+        )
         check(all(e["headers"].get("content-encoding") == "gzip" for e in entries), "gzip header")
         check(all(e["query"].get("v") == "1" for e in entries), "query param")
         for e in entries:
             active = e["path"].split("/")[-1]
-            ok = all(json.loads(l)["active"] == (active == "true") for l in e["body"].splitlines())
+            ok = all(
+                json.loads(line)["active"] == (active == "true") for line in e["body"].splitlines()
+            )
             check(ok, "rows grouped by URL template")
         check(any(e["status"] == 503 for e in read_log(log)), "retries happened")
 
         # 2) permanent failure: fail vs dead_letter
         os.remove(log)
-        bad = {"input": {"fields": FIELDS},
-               "reporters": [{"type": "http", "url": base + "/status/500", "retry": {"max": 1, "backoff_ms": 1},
-                              "batch": {"max_rows": 5000}}]}
+        bad = {
+            "input": {"fields": FIELDS},
+            "reporters": [
+                {
+                    "type": "http",
+                    "url": base + "/status/500",
+                    "retry": {"max": 1, "backoff_ms": 1},
+                    "batch": {"max_rows": 5000},
+                }
+            ],
+        }
         st, p = run_cli(["-i", data_nd], bad, expect_ok=False)
         check(b"HTTP 500" in p.stderr, f"failure message: {p.stderr[:200]}")
         dl = os.path.join(A.tmp, "dead.ndjson")
@@ -155,23 +190,41 @@ def test_http(data_nd):
 
         # 3) per_row with a body template
         os.remove(log)
-        per = {"input": {"fields": FIELDS},
-               "reporters": [{"type": "http", "method": "PUT", "url": base + "/items/{{id}}",
-                              "body": {"mode": "per_row", "template": "{\"n\": {{name}}, \"at\": {{ts}}, \"amount\": {{amount}}}"}}]}
+        per = {
+            "input": {"fields": FIELDS},
+            "reporters": [
+                {
+                    "type": "http",
+                    "method": "PUT",
+                    "url": base + "/items/{{id}}",
+                    "body": {
+                        "mode": "per_row",
+                        "template": '{"n": {{name}}, "at": {{ts}}, "amount": {{amount}}}',
+                    },
+                }
+            ],
+        }
         small = os.path.join(A.tmp, "small.ndjson")
         subprocess.run([A.gen, "--rows", "20", "--out", small], check=True)
         st, _ = run_cli(["-i", small], per)
         entries = read_log(log)
         check(len(entries) == 20 and all(e["method"] == "PUT" for e in entries), "per_row requests")
         body = json.loads(sorted(entries, key=lambda e: int(e["path"].split("/")[-1]))[0]["body"])
-        check(body["n"].startswith("user_") and body["at"].startswith("2026-"), f"template body {body}")
+        check(
+            body["n"].startswith("user_") and body["at"].startswith("2026-"),
+            f"template body {body}",
+        )
 
         # 4) only http and https: a file:// url must not read or write a local file
         target = os.path.join(A.tmp, "proto.txt")
         if os.path.exists(target):
             os.remove(target)
-        proto = {"input": {"fields": FIELDS},
-                 "reporters": [{"type": "http", "method": "PUT", "url": "file://" + target, "retry": {"max": 0}}]}
+        proto = {
+            "input": {"fields": FIELDS},
+            "reporters": [
+                {"type": "http", "method": "PUT", "url": "file://" + target, "retry": {"max": 0}}
+            ],
+        }
         st, p = run_cli(["-i", small], proto, expect_ok=False)
         check(not os.path.exists(target), "file:// url wrote a local file")
         check(b"rotocol" in p.stderr, f"protocol refusal message: {p.stderr[:200]}")

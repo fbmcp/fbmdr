@@ -44,7 +44,8 @@ struct LicenseInfo {
   int max_major = 0;
   std::string customer;
   std::string license_id;
-  fbmdr_status status = FBMDR_ERR_LICENSE_MISSING;  // FBMDR_OK or FBMDR_ERR_LICENSE_*.
+  fbmdr_status status =
+      FBMDR_ERR_LICENSE_MISSING;  // FBMDR_OK or FBMDR_ERR_LICENSE_*.
 };
 
 struct VerifiedLicense {
@@ -80,7 +81,7 @@ VerifiedLicense VerifyWithDefaults(std::string_view token);
 
 // Finds and verifies the license: explicit text, explicit path, FBMDR_LICENSE,
 // FBMDR_LICENSE_FILE, then fbmdr.lic in the working directory, next to the
-// library, next to the program (macOS), %ProgramData%\fbm (Windows) or /etc/fbm.
+// library, next to the program (macOS) or /etc/fbm.
 VerifiedLicense ResolveAndVerify(std::string_view explicit_text,
                                  std::string_view explicit_path);
 

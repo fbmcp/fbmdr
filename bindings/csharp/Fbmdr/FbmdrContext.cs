@@ -46,11 +46,11 @@ public sealed unsafe class FbmdrContext : IDisposable
     }
 
     private static string LibraryFileName =>
-        OperatingSystem.IsWindows() ? "fbmdr.dll" : OperatingSystem.IsMacOS() ? "libfbmdr.dylib" : "libfbmdr.so";
+        OperatingSystem.IsMacOS() ? "libfbmdr.dylib" : "libfbmdr.so";
 
     private static string RuntimeIdentifier()
     {
-        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string os = OperatingSystem.IsMacOS() ? "osx" : "linux";
         string arch = RuntimeInformation.ProcessArchitecture switch
         {
             Architecture.X64 => "x64",

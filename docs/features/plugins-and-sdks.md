@@ -30,7 +30,7 @@ FBMDR_PLUGIN_EXPORT fbmdr_status fbmdr_plugin_init(
 
 Reporters can be registered in four ways (later registrations with the same `name` replace earlier ones):
 
-1. Environment variable `FBMDR_PLUGIN_PATH` (`:`-separated on POSIX, `;`-separated on Windows) scanned at context creation.
+1. Environment variable `FBMDR_PLUGIN_PATH` (`:`-separated) scanned at context creation.
 2. Programmatic API: `fbmdr_load_plugin(ctx, path)` or `fbmdr_register_reporter(ctx, vtable)`.
 3. Config `runtime.plugin_dirs` array scanned at pipeline start.
 4. Per-reporter `reporters[].plugin` path loaded at pipeline start.
