@@ -8,6 +8,7 @@ Mandatory instructions for coding and documentation agents working in `fbmdr`.
 2. Keep `index.md` updated whenever any documentation file is added, renamed, or removed. Every document in the repository must appear in `index.md` with a relative link and a one-sentence description.
 3. Maintain `docs/architecture.md` for internal engine architecture and `docs/system-architecture.md` for `fbmcp-suite` integration.
 4. Maintain one focused file per implemented feature under `docs/features/<feature>.md`.
+5. No documents in code comments. Never name, link to, or cite a documentation file (`*.md`) in a code comment, docstring, or configuration-file comment. Write the reason in the comment itself. When you edit a comment that names one, remove the reference. Files the program reads or packages at run time are not documentation files.
 
 ## Source-of-Truth and Writing Rules
 
