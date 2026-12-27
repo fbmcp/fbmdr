@@ -27,7 +27,7 @@ extern "C" {
 #define FBMDR_API __attribute__((visibility("default")))
 
 #define FBMDR_VERSION_MAJOR 4
-#define FBMDR_VERSION_MINOR 0
+#define FBMDR_VERSION_MINOR 1
 #define FBMDR_VERSION_PATCH 0
 
 typedef struct fbmdr_ctx fbmdr_ctx;

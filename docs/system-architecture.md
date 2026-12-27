@@ -1,6 +1,6 @@
 # fbmdr in `fbmcp-suite` System Architecture
 
-`fbmdr` (v4.0.0) is the Layer 1 native reporting engine of `fbmcp-suite`. It sits at the output stage of the ingestion pipeline, converting parsed record streams into files, databases, or batched HTTP API payloads.
+`fbmdr` (v4.1.0) is the Layer 1 native reporting engine of `fbmcp-suite`. It sits at the output stage of the ingestion pipeline, converting parsed record streams into files, databases, or batched HTTP API payloads.
 
 ## Suite Position
 

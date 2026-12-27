@@ -1,6 +1,6 @@
 # fbmdr
 
-`fbmdr` (fast bare metal data reporter, v4.0.0) is a native C++17 streaming JSON/NDJSON-to-columnar data reporting library and CLI. It maps JSON records into typed columnar batches using a single-pass key trie and SIMD scanning, then fans batches out across built-in and plugin reporters under a bounded memory budget.
+`fbmdr` (fast bare metal data reporter, v4.1.0) is a native C++17 streaming JSON/NDJSON-to-columnar data reporting library and CLI. It maps JSON records into typed columnar batches using a single-pass key trie and SIMD scanning, then fans batches out across built-in and plugin reporters under a bounded memory budget.
 
 For the full documentation map, see [index.md](./index.md).
 

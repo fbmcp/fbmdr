@@ -52,7 +52,7 @@ Thread-safe. Sets the context's atomic cancellation flag so the active report st
 - `fbmdr_status_str(fbmdr_status st)` — Human-readable name for any `fbmdr_status`.
 - `fbmdr_set_log_callback(fbmdr_log_fn fn, void *user)` — Process-wide log handler (`NULL` restores stderr default).
 - `fbmdr_set_log_level(fbmdr_log_level min_level)` — Sets minimum log level (`FBMDR_LOG_DEBUG`, `INFO`, `WARN`, `ERROR`).
-- `fbmdr_version()` — Returns `"4.0.0"`.
+- `fbmdr_version()` — Returns `"4.1.0"`.
 - `fbmdr_features()` — Returns a comma-separated string of compiled-in features (e.g., `"neon,curl,sqlite,xlsx"`).
 - `fbmdr_host()` — Returns the `fbmdr_host_api` function table for host-registered reporters.
 
