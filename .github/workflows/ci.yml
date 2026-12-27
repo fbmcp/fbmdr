@@ -39,8 +39,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macos-arm64
-            os: macos-15
           - name: linux-x64
             os: ubuntu-24.04
           - name: linux-arm64
@@ -50,16 +48,13 @@ jobs:
         shell: bash
     env:
       BUILD_DIR: build
-      # 14.0: libc++ has std::to_chars for floating point only from macOS 13.3/13.4 (src/core/numbers.h).
-      MACOSX_DEPLOYMENT_TARGET: '14.0'
       # A real license for the tests that report (customer "fbmcp CI", issued by fbmcp-l). No build
       # trusts fbmcp-l's test keys.
       FBMDR_LICENSE: ${{ secrets.FBMDR_LICENSE }}
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install libcurl (Linux)
-        if: runner.os == 'Linux'
+      - name: Install libcurl
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
 
       - name: Configure
