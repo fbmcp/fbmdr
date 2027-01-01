@@ -14,23 +14,36 @@ on:
         description: The release version (X.Y.Z), used in the package names.
         required: true
         type: string
+    secrets:
+      FBMDR_LICENSE:
+        required: true
+      INTEGRITY_KEY_ID:
+        required: false
+      INTEGRITY_SIGNING_KEY:
+        required: true
 
 permissions:
   contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
 
 jobs:
   lint:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v6
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - run: scripts/lint.sh
+
+  security:
+    uses: ./.github/workflows/security.yml
 
   build:
     name: ${{ matrix.name }}
@@ -52,7 +65,7 @@ jobs:
       # trusts fbmcp-l's test keys.
       FBMDR_LICENSE: ${{ secrets.FBMDR_LICENSE }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Install libcurl
         run: sudo apt-get update && sudo apt-get install -y libcurl4-openssl-dev
@@ -74,15 +87,15 @@ jobs:
           INTEGRITY_KEY_ID: ${{ secrets.INTEGRITY_KEY_ID }}
           REQUIRE_INTEGRITY_KEY: 'true'
         run: |
-          pkg="fbmdr-${{ inputs.version }}-${{ matrix.name }}"
+          pkg="fbmdr-$VERSION-${{ matrix.name }}"
           cmake --install "$BUILD_DIR" --config Release --prefix "dist/$pkg"
           cp LICENSE README.md "dist/$pkg/"
-          node scripts/sign-manifest.mjs --dir "dist/$pkg" --product fbmdr --version "${{ inputs.version }}"
+          node scripts/sign-manifest.mjs --dir "dist/$pkg" --product fbmdr --version "$VERSION"
           node scripts/verify-manifest.mjs --dir "dist/$pkg" --product fbmdr
           cd dist
           tar -czf "$pkg.tar.gz" "$pkg"
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: dist-${{ matrix.name }}
           path: dist/*.tar.gz

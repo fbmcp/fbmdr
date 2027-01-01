@@ -1,0 +1,6 @@
+# Weekly pull requests that move the pinned pipeline steps to the newest commit of their version.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

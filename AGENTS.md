@@ -41,6 +41,7 @@ Mandatory instructions for coding and documentation agents working in `fbmdr`.
 
 - Run `scripts/lint.sh --fix` after every change; `scripts/lint.sh` must pass. The release pipeline runs it as the `lint` job, and `.githooks/pre-commit` runs it before a commit in clones where `git config core.hooksPath .githooks` is set.
 - `scripts/lint.sh` uses fixed tool versions. It skips vendored and generated files.
+- Run `scripts/scan.sh` before a release and after changing packages; it needs Docker and `uv`. It looks for secrets, packages with known weaknesses, and dangerous code. `.github/workflows/security.yml` runs it on pull requests, on `main`, every week and in the release pipeline. An exception (`.gitleaks.toml`, or a `nosemgrep` comment on the line) says why.
 
 ## Build and Test Commands
 

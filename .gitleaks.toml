@@ -1,0 +1,7 @@
+# What the secret scan may pass over. Everything else it knows stays on.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The source of SQLite, whose keyword tables look like keys"
+paths = ['vendor/sqlite3/sqlite3\.c']
